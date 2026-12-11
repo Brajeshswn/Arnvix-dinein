@@ -92,7 +92,7 @@ begin
         where bill_id = (res->>'bill_id')::uuid;
     end loop;
   end loop;
-  delete from private.counters where restaurant_id = rid and key like 'kot:%';
+  update private.counters set value = 0 where restaurant_id = rid and key like 'kot:%';
   update public.dining_tables set status = 'free' where restaurant_id = rid;
 
   -- Inventory and recipes (added after history so stock starts fresh)
