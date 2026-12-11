@@ -69,6 +69,7 @@ export default function BillPrint() {
       <div className="mt-1 text-[11px]">SAC 996331 · Restaurant service · Prices exclusive of GST</div>
       <Hr />
       <div className="text-center">{r.bill_footer}</div>
+      <div className="text-center text-[10px]">Powered by Arnvix Dinein</div>
     </Receipt>
   );
 }

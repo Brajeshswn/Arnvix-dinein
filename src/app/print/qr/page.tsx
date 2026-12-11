@@ -22,6 +22,7 @@ export default function QrSheet() {
             <div className="my-2"><QR value={tableUrl(t.qr_token)} size={150} /></div>
             <div className="text-2xl font-black">Table {t.label}</div>
             <div className="text-[10px] text-stone-500">UPI · Cards · Cash accepted</div>
+            <div className="text-[9px] text-stone-400">Powered by Arnvix Dinein</div>
           </div>
         ))}
       </div>

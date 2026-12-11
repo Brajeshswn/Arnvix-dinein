@@ -1,4 +1,4 @@
-# DineIn QR — Restaurant management for India
+# Arnvix Dinein — Restaurant management for India
 
 QR table ordering, UPI/Razorpay payments, live Kitchen Display (KOT), GST tax invoices, recipe-based inventory and owner reports.
 

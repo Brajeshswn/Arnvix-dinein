@@ -16,7 +16,7 @@ export default function Home() {
       <section className="bg-gradient-to-br from-stone-900 via-stone-900 to-brand-700 text-white">
         <div className="mx-auto max-w-6xl px-6 py-6">
           <div className="flex items-center justify-between">
-            <div className="text-2xl font-black text-brand-500">DineIn<span className="text-white">QR</span></div>
+            <div className="text-2xl font-black text-brand-500">Arnvix<span className="text-white"> Dinein</span></div>
             <Link href="/login" className="btn-ghost !border-white/30 !bg-white/10 !text-white">Staff login</Link>
           </div>
           <div className="grid items-center gap-10 py-16 lg:grid-cols-2">
@@ -51,7 +51,7 @@ export default function Home() {
             <div key={r}><div className="font-bold">{r}</div><div className="text-sm text-stone-600">{d}</div></div>))}
         </div>
       </section>
-      <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">DineIn QR · demo build · sample data only</footer>
+      <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">Arnvix Dinein · demo build · sample data only</footer>
     </main>
   );
 }

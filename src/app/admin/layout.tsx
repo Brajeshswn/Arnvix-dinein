@@ -38,7 +38,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="no-print hidden w-60 shrink-0 flex-col bg-stone-900 lg:flex">
         <div className="border-b border-stone-800 p-4">
-          <div className="text-xl font-black text-brand-500">DineIn<span className="text-white">QR</span></div>
+          <div className="text-xl font-black text-brand-500">Arnvix<span className="text-white"> Dinein</span></div>
           <div className="mt-1 truncate text-xs text-stone-400">{restaurant.name}</div>
         </div>
         <div className="flex-1">{nav}</div>

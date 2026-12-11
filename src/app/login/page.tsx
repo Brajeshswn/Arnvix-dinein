@@ -30,7 +30,7 @@ export default function Login() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 to-stone-100 p-4">
       <div className="w-full max-w-sm">
-        <Link href="/" className="mb-6 block text-center text-2xl font-black text-brand-700">DineIn<span className="text-stone-900">QR</span></Link>
+        <Link href="/" className="mb-6 block text-center text-2xl font-black text-brand-700">Arnvix<span className="text-stone-900"> Dinein</span></Link>
         <form onSubmit={signIn} className="card space-y-4 p-6">
           <h1 className="text-lg font-bold">Staff sign in</h1>
           <div><label className="label">Email</label><input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
