@@ -29,15 +29,16 @@ export default function Reports() {
   const s = r?.summary ?? {};
   const maxHour = Math.max(1, ...(r?.by_hour ?? []).map((h) => Number(h.amount)));
   const b2b = (r?.invoices ?? []).filter((i) => i.customer_gstin);
+  const b2c = (r?.invoices ?? []).filter((i) => !i.customer_gstin);
 
   const exportInvoices = () => downloadCsv(`invoice-register-${from}-to-${to}.csv`, [
     ["Invoice No", "Date", "Customer", "Customer GSTIN", "Taxable value", "CGST", "SGST", "Round off", "Invoice total", "Payment"],
     ...(r?.invoices ?? []).map((i) => [i.invoice_no, istDateTime(i.paid_at), i.customer_name, i.customer_gstin, i.taxable, i.cgst, i.sgst, i.round_off, i.total, i.payment_method])]);
   const exportItems = () => downloadCsv(`item-sales-${from}-to-${to}.csv`, [["Item", "Qty", "Amount"], ...(r?.top_items ?? []).map((i) => [i.name, i.qty, i.amount])]);
   const exportGst = () => downloadCsv(`gst-summary-${from}-to-${to}.csv`, [
-    ["Section", "Description", "SAC", "Rate", "Invoices", "Taxable value", "CGST", "SGST", "Total tax"],
-    ["B2C (Table 7)", "Restaurant service", "996331", "5%", (r?.invoices.length ?? 0) - b2b.length, sum(r?.invoices.filter((i) => !i.customer_gstin), "taxable"), sum(r?.invoices.filter((i) => !i.customer_gstin), "cgst"), sum(r?.invoices.filter((i) => !i.customer_gstin), "sgst"), ""],
-    ["B2B (Table 4)", "Restaurant service", "996331", "5%", b2b.length, sum(b2b, "taxable"), sum(b2b, "cgst"), sum(b2b, "sgst"), ""],
+    ["Section", "Description", "SAC", "Rate", "Invoices", "Taxable value", "CGST", "SGST"],
+    ["B2C (Table 7)", "Restaurant service", "996331", "5%", b2c.length, sum(b2c, "taxable"), sum(b2c, "cgst"), sum(b2c, "sgst")],
+    ["B2B (Table 4)", "Restaurant service", "996331", "5%", b2b.length, sum(b2b, "taxable"), sum(b2b, "cgst"), sum(b2b, "sgst")],
   ]);
 
   return (
@@ -95,7 +96,7 @@ export default function Reports() {
           <thead className="text-left text-xs uppercase text-stone-500"><tr><th className="py-2">Invoice</th><th>Date</th><th>Customer</th><th className="text-right">Taxable</th><th className="text-right">CGST</th><th className="text-right">SGST</th><th className="text-right">Total</th><th>Mode</th><th></th></tr></thead>
           <tbody>
             {(r?.invoices ?? []).slice().reverse().slice(0, 200).map((i) => (
-              <tr key={i.id} className="border-t border-stone-100"><td className="py-1.5 font-mono text-xs">{i.invoice_no}</td><td className="text-xs">{istDateTime(i.paid_at)}</td><td>{i.customer_name ?? "—"}{i.customer_gstin && <span className="ml-1 badge bg-blue-100 text-blue-800">B2B</span>}</td>
+              <tr key={i.id} className="border-t border-stone-100"><td className="py-1.5 font-mono text-xs">{i.invoice_no}</td><td className="text-xs">{istDateTime(i.paid_at)}</td><td>{i.customer_name ?? "—"}{i.customer_gstin && <span className="badge ml-1 bg-blue-100 text-blue-800">B2B</span>}</td>
                 <td className="text-right">{inr(i.taxable)}</td><td className="text-right">{inr(i.cgst)}</td><td className="text-right">{inr(i.sgst)}</td><td className="text-right font-semibold">{inr(i.total)}</td><td>{i.payment_method}</td>
                 <td><a href={`/print/bill/${i.id}`} target="_blank" className="text-xs text-brand-700">View</a></td></tr>))}
           </tbody>
@@ -105,4 +106,4 @@ export default function Reports() {
   );
 }
 
-function sum(xs: Inv[] | undefined, k: "taxable" | "cgst" | "sgst") { return (xs ?? []).reduce((s, x) => s + Number(x[k]), 0).toFixed(2); }
+function sum(xs: Inv[], k: "taxable" | "cgst" | "sgst") { return xs.reduce((s, x) => s + Number(x[k]), 0).toFixed(2); }

@@ -67,7 +67,7 @@ export default function Inventory() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-stone-50 text-left text-xs uppercase text-stone-500"><tr><th className="p-3">Ingredient</th><th>In stock</th><th>Reorder at</th><th>Cost / unit</th><th>Value</th><th>Status</th>{isAdmin && <th className="text-right pr-3">Actions</th>}</tr></thead>
+          <thead className="bg-stone-50 text-left text-xs uppercase text-stone-500"><tr><th className="p-3">Ingredient</th><th>In stock</th><th>Reorder at</th><th>Cost / unit</th><th>Value</th><th>Status</th>{isAdmin && <th className="pr-3 text-right">Actions</th>}</tr></thead>
           <tbody>
             {items.map((i) => { const isLow = Number(i.stock) <= Number(i.reorder_level); return (
               <tr key={i.id} className="border-t border-stone-100">
@@ -77,7 +77,7 @@ export default function Inventory() {
                 <td><button disabled={!isAdmin} onClick={() => editField(i, "cost_per_unit")} className="hover:underline">{inr(i.cost_per_unit)}</button></td>
                 <td>{inr0(Math.max(0, Number(i.stock)) * Number(i.cost_per_unit))}</td>
                 <td>{Number(i.stock) <= 0 ? <span className="badge bg-red-600 text-white">Out</span> : isLow ? <span className="badge bg-red-100 text-red-700">Low</span> : <span className="badge bg-green-100 text-green-800">OK</span>}</td>
-                {isAdmin && <td className="space-x-1 pr-3 text-right whitespace-nowrap">
+                {isAdmin && <td className="space-x-1 whitespace-nowrap pr-3 text-right">
                   <button onClick={() => setAdj({ item: i, reason: "purchase" })} className="btn-ghost !px-2 !py-1 text-xs">+ Purchase</button>
                   <button onClick={() => setAdj({ item: i, reason: "wastage" })} className="btn-ghost !px-2 !py-1 text-xs">− Wastage</button>
                   <button onClick={() => setAdj({ item: i, reason: "adjustment" })} className="btn-ghost !px-2 !py-1 text-xs">Count</button></td>}

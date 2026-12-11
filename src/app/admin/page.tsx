@@ -73,7 +73,7 @@ export default function Dashboard() {
             <div className="mt-4 flex h-48 items-end gap-3">
               {days.map((d) => (
                 <div key={d} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[11px] text-stone-500">{byDay[d] ? inr0(byDay[d]).replace("₹", "₹") : ""}</span>
+                  <span className="text-[11px] text-stone-500">{byDay[d] ? inr0(byDay[d]) : ""}</span>
                   <div className="w-full rounded-t-md bg-brand-500" style={{ height: `${((byDay[d] ?? 0) / max) * 150}px` }} />
                   <span className="text-xs text-stone-600">{new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short" })}</span>
                 </div>
