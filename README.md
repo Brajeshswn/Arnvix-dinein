@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DineIn QR — Restaurant management for India
 
-## Getting Started
+QR table ordering, UPI/Razorpay payments, live Kitchen Display (KOT), GST tax invoices, recipe-based inventory and owner reports.
 
-First, run the development server:
+Stack: Next.js 16 (App Router) · Supabase (Postgres, Auth, Realtime, RLS) · Razorpay · Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## How it works
+- **Guest** scans the table QR → `/t/<qr_token>` → menu, cart, order, live status, running bill, pay.
+- **Orders** are placed through `guest_place_order` (Postgres function): prices come from the DB, KOT numbers are daily, stock is deducted per recipe, dishes auto-switch off when an ingredient runs out.
+- **Kitchen** (`/admin/kitchen`): realtime board, sound alert, station filter, late highlighting, auto-print KOT (80mm).
+- **Floor & billing** (`/admin/floor`): live table map, add items (captain KOT), discount, customer GSTIN, settle Cash/UPI/Card, print GST invoice.
+- **Payments**: `/api/pay/create` creates a Razorpay order, `/api/pay/verify` checks the signature, `/api/pay/webhook` handles `payment.captured`/`order.paid`. Paid → invoice number `PREFIX/YY-YY/00001`, table freed.
+- **Reports** (`/admin/reports`): sales, item-wise, busy hours, payment mix, GST summary (SAC 996331), invoice register CSV.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
+1. Apply `supabase/migrations/0001_init.sql`, then (optional) `supabase/seed.sql` for demo data.
+2. `insert into private.app_config values ('gateway_secret', '<random>')` and set the same value as `GATEWAY_SECRET`.
+3. Copy `.env.example` → `.env.local`, fill values. `npm i && npm run dev`.
+4. Razorpay: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`; add webhook `https://<domain>/api/pay/webhook`.
+5. Turn off **Demo mode** in Settings before going live.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Demo logins (password `Demo@1234`): owner@ / kitchen@ / waiter@ / cashier@example.com

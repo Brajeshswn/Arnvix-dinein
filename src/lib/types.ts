@@ -1,0 +1,27 @@
+export type Restaurant = {
+  id: string; name: string; legal_name: string | null; address: string | null; phone: string | null; email: string | null;
+  gstin: string | null; fssai: string | null; upi_vpa: string | null; upi_payee: string | null;
+  service_charge_pct: number; default_gst_rate: number; auto_accept_orders: boolean; auto_print_kot: boolean;
+  demo_mode: boolean; invoice_prefix: string; bill_footer: string | null;
+};
+export type DiningTable = { id: string; restaurant_id: string; label: string; area: string; seats: number; qr_token: string;
+  status: "free" | "occupied" | "bill_requested"; is_active: boolean; sort: number };
+export type Category = { id: string; restaurant_id: string; name: string; sort: number; is_active: boolean };
+export type MenuItem = { id: string; restaurant_id: string; category_id: string | null; name: string; description: string | null;
+  price: number; gst_rate: number; is_veg: boolean; is_available: boolean; is_bestseller: boolean; auto_disabled: boolean;
+  image_url: string | null; station: string; prep_minutes: number; sort: number };
+export type OrderItem = { id: string; order_id: string; menu_item_id: string | null; name: string; price: number; gst_rate: number;
+  qty: number; is_veg: boolean; note: string | null };
+export type OrderStatus = "placed" | "accepted" | "preparing" | "ready" | "served" | "cancelled";
+export type Order = { id: string; restaurant_id: string; bill_id: string; table_id: string | null; kot_no: number; status: OrderStatus;
+  source: "qr" | "staff"; note: string | null; customer_name: string | null; created_at: string; updated_at: string; ready_at: string | null;
+  order_items?: OrderItem[] };
+export type Bill = { id: string; restaurant_id: string; table_id: string | null; status: "open" | "paid" | "cancelled"; invoice_no: string | null;
+  customer_name: string | null; customer_phone: string | null; customer_gstin: string | null; subtotal: number; discount: number;
+  service_charge: number; taxable: number; cgst: number; sgst: number; round_off: number; total: number;
+  payment_method: string | null; payment_ref: string | null; opened_at: string; paid_at: string | null };
+export type ServiceRequest = { id: string; restaurant_id: string; table_id: string; kind: "waiter" | "water" | "bill" | "cleaning";
+  status: "open" | "done"; created_at: string };
+export type InventoryItem = { id: string; restaurant_id: string; name: string; unit: string; stock: number; reorder_level: number;
+  cost_per_unit: number; updated_at: string };
+export type Staff = { user_id: string; restaurant_id: string; name: string; role: "owner" | "manager" | "cashier" | "kitchen" | "waiter" };

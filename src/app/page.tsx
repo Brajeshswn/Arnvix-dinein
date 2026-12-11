@@ -1,69 +1,57 @@
-import Image from "next/image";
+import Link from "next/link";
+
+const FEATURES = [
+  ["📱", "QR table ordering", "Guests scan the table QR, browse a veg/non-veg marked menu, order and track every dish live. No app download."],
+  ["💳", "UPI & online payments", "Razorpay checkout for UPI, cards and netbanking. Bills close and tables free up automatically when payment lands."],
+  ["👨‍🍳", "Kitchen Display + KOT", "Orders reach the kitchen in real time with sound alerts, station filters, late-order highlights and 80mm KOT printing."],
+  ["🧾", "GST tax invoices", "CGST/SGST split, SAC 996331, FY-wise invoice numbers, B2B GSTIN, amount in words, thermal-printer bill format."],
+  ["📦", "Recipe-based inventory", "Stock deducts per plate as orders come in. Dishes switch off when an ingredient runs out; auto purchase list on WhatsApp."],
+  ["📈", "Reports for owners", "Live dashboard, item-wise sales, busy hours, payment mix, GST summary and invoice register export for your CA or Tally."],
+];
 
 export default function Home() {
+  const demo = process.env.NEXT_PUBLIC_DEMO_TABLE_TOKEN;
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main>
+      <section className="bg-gradient-to-br from-stone-900 via-stone-900 to-brand-700 text-white">
+        <div className="mx-auto max-w-6xl px-6 py-6">
+          <div className="flex items-center justify-between">
+            <div className="text-2xl font-black text-brand-500">DineIn<span className="text-white">QR</span></div>
+            <Link href="/login" className="btn-ghost !border-white/30 !bg-white/10 !text-white">Staff login</Link>
+          </div>
+          <div className="grid items-center gap-10 py-16 lg:grid-cols-2">
+            <div>
+              <h1 className="text-4xl font-black leading-tight md:text-5xl">Scan. Order. Pay.<br /><span className="text-brand-500">Your restaurant runs itself.</span></h1>
+              <p className="mt-4 max-w-lg text-lg text-stone-300">Restaurant management built for India: QR ordering, UPI payments, live kitchen display, GST billing, inventory and reports in one place.</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {demo && <Link href={`/t/${demo}`} className="btn-primary !px-6 !py-3 text-base">Try guest ordering (Table T1)</Link>}
+                <Link href="/login" className="btn-ghost !px-6 !py-3 text-base">Open owner dashboard</Link>
+              </div>
+              <p className="mt-3 text-sm text-stone-400">Demo staff logins on the login page · password <code className="text-white">Demo@1234</code></p>
+            </div>
+            <div className="hidden rounded-2xl bg-white/5 p-6 ring-1 ring-white/10 lg:block">
+              <ol className="space-y-4 text-sm">
+                {["Guest scans the QR on table T4", "Orders Paneer Tikka + 2 Butter Naan", "KOT #27 pops up on the kitchen screen with a beep", "Chef marks it ready, waiter serves", "Guest pays ₹462 by UPI from their phone", "GST invoice SRK/26-27/00213 generated, table freed, stock updated"].map((s, i) => (
+                  <li key={i} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold">{i + 1}</span><span className="text-stone-200">{s}</span></li>
+                ))}
+              </ol>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+      <section className="mx-auto max-w-6xl px-6 py-16">
+        <h2 className="text-center text-3xl font-black">Everything a restaurant needs, automated</h2>
+        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(([icon, t, d]) => (
+            <div key={t} className="card p-6"><div className="text-3xl">{icon}</div><h3 className="mt-3 text-lg font-bold">{t}</h3><p className="mt-2 text-sm text-stone-600">{d}</p></div>
+          ))}
         </div>
-      </main>
-    </div>
+        <div className="card mt-10 grid gap-6 p-6 md:grid-cols-4">
+          {[["Owner", "Dashboard, reports, menu, settings"], ["Captain / Waiter", "Floor plan, add items, guest requests"], ["Kitchen", "KDS, KOT print, 86 dishes, stock"], ["Cashier", "Bills, discounts, Cash/UPI/Card settle"]].map(([r, d]) => (
+            <div key={r}><div className="font-bold">{r}</div><div className="text-sm text-stone-600">{d}</div></div>))}
+        </div>
+      </section>
+      <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">DineIn QR · demo build · sample data only</footer>
+    </main>
   );
 }
