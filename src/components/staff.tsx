@@ -45,7 +45,6 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Subscribe to Postgres changes for this restaurant on the given tables; calls onChange (debounced). */
 export function useLive(tables: string[], restaurantId: string, onChange: () => void) {
   const cb = useRef(onChange);
   useEffect(() => { cb.current = onChange; });
@@ -57,7 +56,7 @@ export function useLive(tables: string[], restaurantId: string, onChange: () => 
       ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `restaurant_id=eq.${restaurantId}` }, fire);
     }
     ch.subscribe();
-    const poll = setInterval(() => cb.current(), 30000); // safety net if realtime drops
+    const poll = setInterval(() => cb.current(), 30000);
     return () => { sb().removeChannel(ch); clearInterval(poll); if (t) clearTimeout(t); };
   }, [tables.join(","), restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
 }

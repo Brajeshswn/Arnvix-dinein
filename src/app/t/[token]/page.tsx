@@ -116,7 +116,6 @@ export default function GuestPage() {
       const rz = new window.Razorpay({
         key: j.key, order_id: j.order_id, amount: j.amount, currency: "INR", name: menu?.restaurant.name,
         description: `Table ${menu?.table.label} bill`, prefill: { name: name || undefined }, theme: { color: "#ea580c" },
-        config: { display: { preferences: { show_default_blocks: true } } },
         handler: async (resp: Record<string, string>) => {
           const v = await fetch("/api/pay/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(resp) });
           const vj = await v.json();
@@ -170,7 +169,7 @@ export default function GuestPage() {
           <div className="space-y-2 px-4 py-2">
             <div className="flex gap-2">
               <input className="input" placeholder="Search dishes…" value={search} onChange={(e) => setSearch(e.target.value)} />
-              <button onClick={() => setVegOnly(!vegOnly)} className={`btn shrink-0 border ${vegOnly ? "border-green-600 bg-green-50 text-green-700" : "border-stone-300 bg-white text-stone-700"} rounded-lg px-3 text-xs font-semibold`}>
+              <button onClick={() => setVegOnly(!vegOnly)} className={`flex shrink-0 items-center gap-2 border ${vegOnly ? "border-green-600 bg-green-50 text-green-700" : "border-stone-300 bg-white text-stone-700"} rounded-lg px-3 text-xs font-semibold`}>
                 <span className="veg-dot" /> Veg only
               </button>
             </div>

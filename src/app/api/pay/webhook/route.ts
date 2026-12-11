@@ -2,7 +2,6 @@ import { serverSb } from "@/lib/server-supabase";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 
 // Razorpay webhook: subscribe to payment.captured and order.paid.
-// Makes payment confirmation reliable even if the guest closes the browser.
 export async function POST(req: Request) {
   const raw = await req.text();
   const sig = req.headers.get("x-razorpay-signature") ?? "";

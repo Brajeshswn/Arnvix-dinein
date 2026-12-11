@@ -16,7 +16,7 @@ export const istDateTime = (d: string | Date) =>
   });
 
 export const istToday = () =>
-  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // YYYY-MM-DD
+  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export const minutesSince = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 60000));
 
@@ -48,7 +48,6 @@ export function downloadCsv(filename: string, rows: (string | number | null | un
   URL.revokeObjectURL(a.href);
 }
 
-// Indian number-to-words for invoices (rupees)
 export function amountInWords(n: number): string {
   const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
     "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
