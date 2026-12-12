@@ -69,14 +69,79 @@ export function useLive(tables: string[], restaurantId: string, onChange: () => 
   }, [tables.join(","), restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function beep() {
+// ── Alert sound ──
+// Browsers keep audio muted until the person taps or types on the page, so one shared
+// AudioContext is created and unlocked on the first interaction, and reused for every alert.
+let actx: AudioContext | null = null;
+const listeners = new Set<() => void>();
+function getCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!actx) {
+    const C = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!C) return null;
+    actx = new C();
+    actx.onstatechange = () => listeners.forEach((f) => f());
+  }
+  return actx;
+}
+
+export function unlockAudio() {
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    [0, 0.25].forEach((d) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.2, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d + 0.2);
-      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.2);
-    });
+    const c = getCtx(); if (!c) return;
+    if (c.state !== "running") c.resume().catch(() => {});
+    // a silent buffer started inside the gesture unlocks iOS Safari
+    const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0);
   } catch {}
+}
+
+/** true once the browser lets the page play sound */
+export function useSoundReady() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const check = () => setReady(getCtx()?.state === "running");
+    listeners.add(check);
+    const unlock = () => { unlockAudio(); setTimeout(check, 100); };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    window.addEventListener("touchend", unlock);
+    check();
+    return () => {
+      listeners.delete(check);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("touchend", unlock);
+    };
+  }, []);
+  return ready;
+}
+
+/** Bell: two-tone "ding-dong", repeated `times` times, loud enough for a busy kitchen */
+export function beep(times = 2) {
+  try {
+    const c = getCtx(); if (!c) return;
+    if (c.state !== "running") c.resume().catch(() => {});
+    const t0 = c.currentTime + 0.05;
+    for (let i = 0; i < times; i++) {
+      [[1318.5, 0], [987.8, 0.28]].forEach(([f, d]) => {
+        const t = t0 + i * 0.8 + d;
+        const o = c.createOscillator(); const g = c.createGain();
+        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(c.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.8, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+        o.start(t); o.stop(t + 0.72);
+      });
+    }
+  } catch {}
+}
+
+/** Banner asking for one tap so alerts can play, with a test button once enabled */
+export function SoundBanner({ on }: { on: boolean }) {
+  const ready = useSoundReady();
+  if (!on) return null;
+  if (!ready) return (
+    <button onClick={() => { unlockAudio(); setTimeout(() => beep(1), 150); }}
+      className="mb-4 w-full rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900">
+      🔕 Sound is off in this browser. Tap here once to turn on order and waiter-call alerts.
+    </button>
+  );
+  return null;
 }

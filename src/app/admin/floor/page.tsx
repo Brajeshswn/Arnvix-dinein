@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
-import { useLive, useStaff } from "@/components/staff";
+import { beep, SoundBanner, unlockAudio, useLive, useStaff } from "@/components/staff";
 import { errMsg, inr, inr0, istTime, minutesSince } from "@/lib/format";
 import type { Bill, DiningTable, MenuItem, Order, ServiceRequest } from "@/lib/types";
 
@@ -22,19 +22,30 @@ export default function Floor() {
   const [reqs, setReqs] = useState<ServiceRequest[]>([]);
   const [readyCount, setReadyCount] = useState<Record<string, number>>({});
   const [sel, setSel] = useState<string | null>(null);
+  const [sound, setSound] = useState(() => typeof window === "undefined" || localStorage.getItem("floor:sound") !== "off");
+  const seenReq = useRef<Set<string> | null>(null);
+  const seenReady = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     const [t, b, r, o] = await Promise.all([
       sb().from("dining_tables").select("*").eq("is_active", true).order("sort"),
       sb().from("bills").select("*").eq("status", "open"),
       sb().from("service_requests").select("*").eq("status", "open"),
-      sb().from("orders").select("table_id").eq("status", "ready"),
+      sb().from("orders").select("id, table_id").eq("status", "ready"),
     ]);
     setTables(t.data ?? []); setBills(b.data ?? []); setReqs(r.data ?? []);
+    // bell for new waiter calls / bill requests, and for food that just became ready
+    const rIds = (r.data ?? []).map((x: { id: string }) => x.id);
+    const oIds = (o.data ?? []).map((x: { id: string }) => x.id);
+    if (sound && seenReq.current && seenReady.current) {
+      if (rIds.some((id) => !seenReq.current!.has(id))) beep(2);
+      else if (oIds.some((id) => !seenReady.current!.has(id))) beep(1);
+    }
+    seenReq.current = new Set(rIds); seenReady.current = new Set(oIds);
     const rc: Record<string, number> = {};
     (o.data ?? []).forEach((x: { table_id: string }) => { rc[x.table_id] = (rc[x.table_id] ?? 0) + 1; });
     setReadyCount(rc);
-  }, []);
+  }, [sound]);
   useEffect(() => { load(); }, [load]);
   useLive(["dining_tables", "bills", "orders", "service_requests"], restaurant.id, load);
 
@@ -49,8 +60,10 @@ export default function Floor() {
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <h1 className="mr-auto text-2xl font-bold">Floor & Billing</h1>
           <Stat k="Occupied" v={`${occupied}/${tables.length}`} /><Stat k="Running bills" v={inr0(running)} />
+          <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("floor:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => beep(1), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
           <div className="flex gap-3 text-xs text-stone-600"><Legend c="bg-white border" l="Free" /><Legend c="bg-brand-50 border-brand-500 border" l="Occupied" /><Legend c="bg-red-50 border-red-500 border" l="Bill asked" /></div>
         </div>
+        <SoundBanner on={sound} />
         {areas.map((a) => (
           <section key={a} className="mb-6">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">{a}</h2>

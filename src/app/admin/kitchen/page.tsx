@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
-import { beep, useLive, useStaff } from "@/components/staff";
+import { beep, SoundBanner, unlockAudio, useLive, useStaff } from "@/components/staff";
 import { errMsg, istTime, minutesSince } from "@/lib/format";
 import type { DiningTable, Order, OrderItem, OrderStatus, ServiceRequest } from "@/lib/types";
 
@@ -27,9 +27,10 @@ export default function Kitchen() {
   const [tables, setTables] = useState<Record<string, DiningTable>>({});
   const [reqs, setReqs] = useState<ServiceRequest[]>([]);
   const [station, setStation] = useState("All");
-  const [sound, setSound] = useState(true);
+  const [sound, setSound] = useState(() => typeof window === "undefined" || localStorage.getItem("kds:sound") !== "off");
   const [, tick] = useState(0);
   const seen = useRef<Set<string> | null>(null);
+  const seenReq = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     const since = new Date(Date.now() - 18 * 3600 * 1000).toISOString();
@@ -42,11 +43,14 @@ export default function Kitchen() {
     if (seen.current) {
       const fresh = list.filter((x) => !seen.current!.has(x.id));
       if (fresh.length) {
-        if (sound) beep();
+        if (sound) beep(3);
         if (restaurant.auto_print_kot) fresh.forEach((f) => window.open(`/print/kot/${f.id}?auto=1`, "_blank", "width=420,height=640"));
       }
     }
     seen.current = new Set(list.map((x) => x.id));
+    const rl = (r.data ?? []) as ServiceRequest[];
+    if (seenReq.current && sound && rl.some((x) => !seenReq.current!.has(x.id))) beep(1);
+    seenReq.current = new Set(rl.map((x) => x.id));
     setOrders(list);
     setTables(Object.fromEntries((t.data ?? []).map((x: DiningTable) => [x.id, x])));
     setReqs((r.data ?? []) as ServiceRequest[]);
@@ -79,8 +83,9 @@ export default function Kitchen() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Kitchen Display</h1>
         {stations.map((s) => <button key={s} onClick={() => setStation(s)} className={station === s ? "btn-dark !py-1.5" : "btn-ghost !py-1.5"}>{s}</button>)}
-        <button onClick={() => setSound(!sound)} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
+        <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("kds:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => beep(1), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
       </div>
+      <SoundBanner on={sound} />
 
       {reqs.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2">
