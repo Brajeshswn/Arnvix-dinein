@@ -76,9 +76,6 @@ export default function MenuPage() {
             <div className="card divide-y divide-stone-100">
               {list.map((m) => (
                 <div key={m.id} className="flex items-center gap-3 px-4 py-3">
-                  {m.image_url
-                    ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={m.image_url} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-                    : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-lg">🍽️</div>}
                   <span className={m.is_veg ? "veg-dot" : "nonveg-dot"} />
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{m.name} {m.is_bestseller && <span className="badge bg-amber-100 text-amber-800">★</span>} {m.auto_disabled && <span className="badge bg-red-100 text-red-700">auto-off: out of stock</span>}</div>
