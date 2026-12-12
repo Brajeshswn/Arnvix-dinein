@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { StaffProvider, useStaff } from "@/components/staff";
 import { sb } from "@/lib/supabase";
-import { brandStyle } from "@/lib/brand";
+import { brandStyle, DEMO_RESTAURANT_ID } from "@/lib/brand";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: "📊", roles: ["owner", "manager", "cashier"] },
@@ -112,7 +112,12 @@ function Shell({ children }: { children: ReactNode }) {
         </header>
         {open && <div className="no-print bg-stone-900 lg:hidden">{nav}</div>}
         <AccessBanner />
-        {restaurant.demo_mode && <div className="no-print bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">Demo mode: guests can simulate UPI payments. Turn it off in Settings before going live.</div>}
+        {restaurant.id === DEMO_RESTAURANT_ID
+          ? <div className="no-print bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">
+              Live demo: you are the <b className="capitalize">{staff.role}</b>. Changes are wiped every night.{" "}
+              <Link href="/demo" className="font-bold underline">Switch role</Link>
+            </div>
+          : restaurant.demo_mode && <div className="no-print bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">Demo mode: guests can simulate UPI payments. Turn it off in Settings before going live.</div>}
         <main className="flex-1 p-4 lg:p-6">{locked ? <Locked /> : children}</main>
       </div>
     </div>

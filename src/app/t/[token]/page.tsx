@@ -5,6 +5,7 @@ import Script from "next/script";
 import { sb } from "@/lib/supabase";
 import { errMsg, inr, inr0, istTime } from "@/lib/format";
 import { brandStyle } from "@/lib/brand";
+import { playSound, unlockAudio, type SoundKind } from "@/lib/sounds";
 
 type GItem = { id: string; category_id: string | null; name: string; description: string | null; price: number; gst_rate: number;
   is_veg: boolean; is_available: boolean; is_bestseller: boolean; image_url: string | null; prep_minutes: number };
@@ -90,6 +91,7 @@ export default function GuestPage() {
 
   async function placeOrder() {
     if (!cartLines.length) return;
+    unlockAudio();
     setBusy(true);
     localStorage.setItem("guest:name", name);
     const { data, error } = await sb().rpc("guest_place_order", {
@@ -98,11 +100,13 @@ export default function GuestPage() {
     setBusy(false);
     if (error) { flash(errMsg(error)); loadMenu(); return; }
     setCart([]); setNote(""); setCartOpen(false); setTab("orders");
+    playSound("tap", 1, 0.35);
     flash(`Order placed! KOT #${(data as { kot_no: number }).kot_no} sent to the kitchen.`);
     loadBill();
   }
 
   async function request(kind: string, label: string) {
+    unlockAudio(); playSound(kind as SoundKind, 1, 0.35);
     const { error } = await sb().rpc("guest_request", { p_token: token, p_kind: kind });
     flash(error ? errMsg(error) : `${label} request sent. Staff will be with you shortly.`);
     loadBill();
@@ -213,10 +217,14 @@ export default function GuestPage() {
                           {i.description && <p className="mt-1 line-clamp-2 text-xs text-stone-500">{i.description}</p>}
                           <p className="mt-1 text-[11px] text-stone-400">~{i.prep_minutes} min</p>
                         </div>
-                        <div className="flex w-24 shrink-0 flex-col items-center justify-center">
-                          {!i.is_available ? <span className="text-xs font-semibold text-red-600">Sold out</span>
-                            : q === 0 ? <button onClick={() => setQty(i.id, 1)} className="w-full rounded-lg border border-brand-600 bg-brand-50 py-1.5 text-sm font-bold text-brand-700">ADD</button>
-                            : <div className="flex w-full items-center justify-between rounded-lg bg-brand-600 text-white">
+                        <div className="flex w-28 shrink-0 flex-col items-center justify-center">
+                          {i.image_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={i.image_url} alt={i.name} loading="lazy" className="mb-[-14px] h-24 w-28 rounded-xl object-cover shadow-sm" />
+                          )}
+                          {!i.is_available ? <span className="relative rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 shadow">Sold out</span>
+                            : q === 0 ? <button onClick={() => setQty(i.id, 1)} className="relative w-24 rounded-lg border border-brand-600 bg-white py-1.5 text-sm font-bold text-brand-700 shadow">ADD</button>
+                            : <div className="relative flex w-24 items-center justify-between rounded-lg bg-brand-600 text-white shadow">
                                 <button onClick={() => setQty(i.id, q - 1)} className="px-3 py-1.5 text-lg font-bold">−</button>
                                 <span className="text-sm font-bold">{q}</span>
                                 <button onClick={() => setQty(i.id, q + 1)} className="px-3 py-1.5 text-lg font-bold">+</button>

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
-import { beep, SoundBanner, unlockAudio, useLive, useStaff } from "@/components/staff";
+import { playSound, SoundBanner, unlockAudio, useLive, useStaff, type SoundKind } from "@/components/staff";
 import { errMsg, istTime, minutesSince } from "@/lib/format";
 import type { DiningTable, Order, OrderItem, OrderStatus, ServiceRequest } from "@/lib/types";
 
@@ -40,16 +40,18 @@ export default function Kitchen() {
       sb().from("service_requests").select("*").eq("status", "open").order("created_at"),
     ]);
     const list = (o.data ?? []) as KOrder[];
+    const fresh0 = !!seen.current && list.some((x) => !seen.current!.has(x.id));
     if (seen.current) {
       const fresh = list.filter((x) => !seen.current!.has(x.id));
       if (fresh.length) {
-        if (sound) beep(3);
+        if (sound) playSound("order", 2);
         if (restaurant.auto_print_kot) fresh.forEach((f) => window.open(`/print/kot/${f.id}?auto=1`, "_blank", "width=420,height=640"));
       }
     }
     seen.current = new Set(list.map((x) => x.id));
     const rl = (r.data ?? []) as ServiceRequest[];
-    if (seenReq.current && sound && rl.some((x) => !seenReq.current!.has(x.id))) beep(1);
+    const newReq = seenReq.current ? rl.find((x) => !seenReq.current!.has(x.id)) : undefined;
+    if (newReq && sound) setTimeout(() => playSound(newReq.kind as SoundKind), fresh0 ? 2600 : 0);
     seenReq.current = new Set(rl.map((x) => x.id));
     setOrders(list);
     setTables(Object.fromEntries((t.data ?? []).map((x: DiningTable) => [x.id, x])));
@@ -83,7 +85,7 @@ export default function Kitchen() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Kitchen Display</h1>
         {stations.map((s) => <button key={s} onClick={() => setStation(s)} className={station === s ? "btn-dark !py-1.5" : "btn-ghost !py-1.5"}>{s}</button>)}
-        <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("kds:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => beep(1), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
+        <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("kds:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => playSound("order"), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
       </div>
       <SoundBanner on={sound} />
 

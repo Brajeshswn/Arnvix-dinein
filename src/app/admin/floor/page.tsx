@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
-import { beep, SoundBanner, unlockAudio, useLive, useStaff } from "@/components/staff";
+import { playSound, SoundBanner, unlockAudio, useLive, useStaff, type SoundKind } from "@/components/staff";
 import { errMsg, inr, inr0, istTime, minutesSince } from "@/lib/format";
 import type { Bill, DiningTable, MenuItem, Order, ServiceRequest } from "@/lib/types";
 
@@ -35,11 +35,13 @@ export default function Floor() {
     ]);
     setTables(t.data ?? []); setBills(b.data ?? []); setReqs(r.data ?? []);
     // bell for new waiter calls / bill requests, and for food that just became ready
-    const rIds = (r.data ?? []).map((x: { id: string }) => x.id);
+    const rl = (r.data ?? []) as ServiceRequest[];
+    const rIds = rl.map((x) => x.id);
     const oIds = (o.data ?? []).map((x: { id: string }) => x.id);
     if (sound && seenReq.current && seenReady.current) {
-      if (rIds.some((id) => !seenReq.current!.has(id))) beep(2);
-      else if (oIds.some((id) => !seenReady.current!.has(id))) beep(1);
+      const newReq = rl.find((x) => !seenReq.current!.has(x.id));
+      if (newReq) playSound(newReq.kind as SoundKind);
+      else if (oIds.some((id) => !seenReady.current!.has(id))) playSound("ready");
     }
     seenReq.current = new Set(rIds); seenReady.current = new Set(oIds);
     const rc: Record<string, number> = {};
@@ -60,7 +62,7 @@ export default function Floor() {
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <h1 className="mr-auto text-2xl font-bold">Floor & Billing</h1>
           <Stat k="Occupied" v={`${occupied}/${tables.length}`} /><Stat k="Running bills" v={inr0(running)} />
-          <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("floor:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => beep(1), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
+          <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem("floor:sound", v ? "on" : "off"); if (v) { unlockAudio(); setTimeout(() => playSound("ready"), 150); } }} className="btn-ghost !py-1.5">{sound ? "🔔 Sound on" : "🔕 Sound off"}</button>
           <div className="flex gap-3 text-xs text-stone-600"><Legend c="bg-white border" l="Free" /><Legend c="bg-brand-50 border-brand-500 border" l="Occupied" /><Legend c="bg-red-50 border-red-500 border" l="Bill asked" /></div>
         </div>
         <SoundBanner on={sound} />

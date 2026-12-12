@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase";
 import { errMsg, inr, inr0, istDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
@@ -11,10 +11,16 @@ type Detail = { restaurant: Restaurant & { access: string }; invoices: SubInvoic
   staff: { user_id: string; name: string; role: string; email: string; last_sign_in_at: string | null }[];
   stats: { tables: number; menu_items: number; orders_total: number; orders_30d: number; gmv_30d: number; last_order_at: string | null } };
 
+const EDIT_FIELDS: [string, string][] = [["name", "Restaurant name"], ["legal_name", "Legal name (for invoices)"], ["owner_name", "Owner name"],
+  ["owner_phone", "Owner phone"], ["phone", "Restaurant phone"], ["email", "Email"], ["address", "Address"], ["city", "City"], ["state", "State"],
+  ["gstin", "GSTIN"], ["fssai", "FSSAI licence"]];
+
 const d = (x: string | null) => (x ? new Date(x).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—");
 
 export default function RestaurantDetail() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
   const [data, setData] = useState<Detail | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,6 +41,28 @@ export default function RestaurantDetail() {
   async function update(patch: Record<string, unknown>, ok: string) {
     const { error } = await sb().rpc("platform_update_restaurant", { p_id: id, p: patch });
     setMsg(error ? errMsg(error) : ok); load();
+  }
+  function startEdit() {
+    if (!data) return;
+    const r = data.restaurant as unknown as Record<string, string | null>;
+    setEdit(Object.fromEntries(EDIT_FIELDS.map(([k]) => [k, r[k] ?? ""])));
+  }
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!edit) return;
+    const { error } = await sb().rpc("platform_update_restaurant", { p_id: id, p: edit });
+    if (error) { setMsg(errMsg(error)); return; }
+    setEdit(null); setMsg("Restaurant details saved."); load();
+  }
+  async function remove() {
+    if (!data) return;
+    const name = data.restaurant.name;
+    const typed = prompt(`This permanently deletes "${name}" with its menu, tables, orders, bills and staff logins. It cannot be undone.\n\nType the restaurant name exactly to confirm:`);
+    if (typed === null) return;
+    const { data: res, error } = await sb().rpc("platform_delete_restaurant", { p_id: id, p_confirm: typed });
+    if (error) { setMsg(errMsg(error)); return; }
+    alert(`Deleted ${res.deleted}. ${res.logins_removed} login(s) and ${res.orders_removed} order(s) removed.`);
+    router.replace("/platform/restaurants");
   }
   async function suspend() {
     const reason = prompt("Reason for suspending (shown to the restaurant)", "Payment overdue");
@@ -99,6 +127,18 @@ export default function RestaurantDetail() {
         </section>
       </div>
 
+      {edit ? (
+        <form onSubmit={saveEdit} className="card grid gap-3 p-5 sm:grid-cols-3">
+          <h2 className="font-bold sm:col-span-3">Edit restaurant details</h2>
+          {EDIT_FIELDS.map(([k, label]) => (
+            <div key={k} className={k === "address" ? "sm:col-span-2" : ""}><label className="label">{label}</label>
+              <input className="input" required={k === "name"} value={edit[k] ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></div>))}
+          <div className="flex gap-2 sm:col-span-3"><button className="btn-primary">Save details</button><button type="button" onClick={() => setEdit(null)} className="btn-ghost">Cancel</button></div>
+        </form>
+      ) : (
+        <button onClick={startEdit} className="btn-ghost">✏️ Edit restaurant details</button>
+      )}
+
       <form onSubmit={recordPayment} className="card grid gap-3 p-5 sm:grid-cols-5">
         <h2 className="font-bold sm:col-span-5">Record an offline payment (bank transfer, UPI, cash, cheque)</h2>
         <div><label className="label">Plan</label><select className="input" value={pay.plan} onChange={(e) => { const p = plans.find((x) => x.id === e.target.value); setPay({ ...pay, plan: e.target.value, amount: p ? (pay.months === 12 ? p.price_yearly : p.price_monthly * pay.months) : pay.amount }); }}>
@@ -125,6 +165,12 @@ export default function RestaurantDetail() {
               <td className="capitalize">{i.plan_id} · {i.months} mo · {i.provider}</td><td>{d(i.period_start)} to {d(i.period_end)}</td>
               <td className="text-right font-semibold">{inr(i.total)}</td>
               <td className="text-right">{i.status === "paid" && <Link className="text-brand-700 underline" target="_blank" href={`/invoice/${i.id}`}>View</Link>}</td></tr>))}</tbody></table>)}
+      </section>
+
+      <section className="card border-2 border-red-200 p-5">
+        <h2 className="font-bold text-red-700">Danger zone</h2>
+        <p className="mt-1 text-sm text-stone-600">Deleting removes this restaurant, its menu, tables, orders, bills and staff logins for good. To stop a restaurant but keep its data, use Suspend or Cancel account above.</p>
+        <button onClick={remove} className="btn-ghost mt-3 !border-red-300 !text-red-700">🗑️ Delete restaurant permanently</button>
       </section>
     </div>
   );

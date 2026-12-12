@@ -14,7 +14,6 @@ const FEATURES = [
 ];
 
 export default async function Home() {
-  const demo = process.env.NEXT_PUBLIC_DEMO_TABLE_TOKEN;
   const { plans, co } = await getPublicData();
   return (
     <main>
@@ -27,13 +26,13 @@ export default async function Home() {
               <p className="mt-4 max-w-lg text-lg text-stone-300">Restaurant management built for India: QR ordering, UPI payments, live kitchen display, GST billing, inventory and reports in one place.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/signup" className="btn-primary !px-6 !py-3 text-base">Start {co?.trial_days ?? 14}-day free trial</Link>
-                {demo && <Link href={`/t/${demo}`} className="btn-ghost !px-6 !py-3 text-base">See the guest QR menu</Link>}
+                <Link href="/demo" className="btn-ghost !px-6 !py-3 text-base">▶ Try live demo, no sign-up</Link>
               </div>
               <p className="mt-3 text-sm text-stone-400">No card needed · Set up in minutes · Works on any phone, tablet or PC</p>
             </div>
             <div className="hidden rounded-2xl bg-white/5 p-6 ring-1 ring-white/10 lg:block">
               <ol className="space-y-4 text-sm">
-                {["Guest scans the QR on table T4", "Orders Paneer Tikka + 2 Butter Naan", "KOT #27 pops up on the kitchen screen with a beep", "Chef marks it ready, waiter serves", "Guest pays ₹462 by UPI from their phone", "GST invoice SRK/26-27/00213 generated, table freed, stock updated"].map((s, i) => (
+                {["Guest scans the QR on table T4", "Orders Paneer Tikka + 2 Butter Naan", "KOT #27 pops up on the kitchen screen with a bell", "Chef marks it ready, waiter serves", "Guest pays ₹462 by UPI from their phone", "GST invoice SRK/26-27/00213 generated, table freed, stock updated"].map((s, i) => (
                   <li key={i} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold">{i + 1}</span><span className="text-stone-200">{s}</span></li>
                 ))}
               </ol>

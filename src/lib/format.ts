@@ -51,6 +51,10 @@ export function errMsg(e: unknown): string {
     ORDER_FIELDS_LOCKED: "Only the order status can be changed.",
     ONLY_MANAGER_COMPLIMENTARY: "Only the owner or a manager can settle a bill as complimentary.",
     CANNOT_CHANGE_OWN_ROLE: "You can't change your own role.",
+    DEMO_LOCKED: "This is the shared demo, so staff logins can't be changed here.",
+    CONFIRM_NAME_MISMATCH: "The name you typed doesn't match the restaurant name exactly.",
+    HAS_PAID_INVOICES: "This restaurant has paid subscription invoices, which must be kept for GST records. Cancel the account instead of deleting it.",
+    CANNOT_DELETE_DEMO: "The public demo restaurant can't be deleted.",
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
   return m;
