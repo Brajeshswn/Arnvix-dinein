@@ -45,6 +45,12 @@ export function errMsg(e: unknown): string {
     CANNOT_REMOVE_SELF: "You can't remove your own login.",
     NAME_REQUIRED: "Please enter a name.",
     TOO_MANY_ATTEMPTS: "Too many attempts. Please try again in an hour.",
+    ONLY_MANAGER_CAN_EDIT_MENU: "Only the owner or a manager can edit dish details. You can switch dishes on or off.",
+    ONLY_MANAGER_CAN_EDIT_TABLES: "Only the owner or a manager can change table settings.",
+    ONLY_MANAGER_CAN_CANCEL: "This order has already been served. Ask a manager to cancel it.",
+    ORDER_FIELDS_LOCKED: "Only the order status can be changed.",
+    ONLY_MANAGER_COMPLIMENTARY: "Only the owner or a manager can settle a bill as complimentary.",
+    CANNOT_CHANGE_OWN_ROLE: "You can't change your own role.",
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
   return m;

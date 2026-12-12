@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { beep, useLive, useStaff } from "@/components/staff";
-import { istTime, minutesSince } from "@/lib/format";
+import { errMsg, istTime, minutesSince } from "@/lib/format";
 import type { DiningTable, Order, OrderItem, OrderStatus, ServiceRequest } from "@/lib/types";
 
 type KItem = OrderItem & { menu_items: { station: string } | null };
@@ -57,7 +57,8 @@ export default function Kitchen() {
 
   async function move(o: KOrder, to: OrderStatus) {
     setOrders((os) => os.map((x) => (x.id === o.id ? { ...x, status: to } : x)).filter((x) => !(x.id === o.id && (to === "served" || to === "cancelled"))));
-    await sb().from("orders").update({ status: to }).eq("id", o.id);
+    const { error } = await sb().from("orders").update({ status: to }).eq("id", o.id);
+    if (error) { alert(`KOT #${o.kot_no}: ${errMsg(error)}`); load(); }
   }
   async function cancel(o: KOrder) {
     if (!confirm(`Cancel KOT #${o.kot_no}? Stock will be restored and the bill updated.`)) return;
@@ -65,7 +66,8 @@ export default function Kitchen() {
   }
   async function resolveReq(id: string) {
     setReqs((r) => r.filter((x) => x.id !== id));
-    await sb().from("service_requests").update({ status: "done", resolved_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await sb().from("service_requests").update({ status: "done", resolved_at: new Date().toISOString() }).eq("id", id);
+    if (error) { alert(errMsg(error)); load(); }
   }
 
   const stations = ["All", ...Array.from(new Set(orders.flatMap((o) => o.order_items.map((i) => i.menu_items?.station ?? "Kitchen"))))];

@@ -134,10 +134,10 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
     setMsg(`Paid · Invoice ${(data as { invoice_no: string }).invoice_no}`); load(); onChange();
   }
   async function doneReq(id: string) {
-    await sb().from("service_requests").update({ status: "done", resolved_at: new Date().toISOString() }).eq("id", id); onChange();
+    const { error } = await sb().from("service_requests").update({ status: "done", resolved_at: new Date().toISOString() }).eq("id", id); if (error) setMsg(errMsg(error)); onChange();
   }
-  async function serve(o: Order) { await sb().from("orders").update({ status: "served" }).eq("id", o.id); load(); onChange(); }
-  async function freeTable() { await sb().from("dining_tables").update({ status: "free" }).eq("id", table.id); onChange(); }
+  async function serve(o: Order) { const { error } = await sb().from("orders").update({ status: "served" }).eq("id", o.id); if (error) setMsg(errMsg(error)); load(); onChange(); }
+  async function freeTable() { const { error } = await sb().from("dining_tables").update({ status: "free" }).eq("id", table.id); if (error) setMsg(errMsg(error)); onChange(); }
 
   return (
     <aside className="fixed inset-0 z-40 flex justify-end bg-black/30 lg:static lg:z-auto lg:bg-transparent">
@@ -203,8 +203,12 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
             <dl className="mt-3 space-y-1 text-sm">
               <R k="Subtotal" v={inr(bill.subtotal)} />{Number(bill.discount) > 0 && <R k="Discount" v={"− " + inr(bill.discount)} />}
               {Number(bill.service_charge) > 0 && <R k="Service charge" v={inr(bill.service_charge)} />}
-              <R k="CGST" v={inr(bill.cgst)} /><R k="SGST" v={inr(bill.sgst)} /><R k="Round off" v={inr(bill.round_off)} />
+              {(!!restaurant.gstin || Number(bill.cgst) > 0) && <><R k="CGST" v={inr(bill.cgst)} /><R k="SGST" v={inr(bill.sgst)} /></>}<R k="Round off" v={inr(bill.round_off)} />
               <div className="flex justify-between border-t pt-1 text-lg font-black"><span>Total</span><span>{inr(bill.total)}</span></div>
+              {Number(bill.paid_amount ?? 0) > 0 && <>
+                <R k="Already paid online" v={"− " + inr(bill.paid_amount)} />
+                <div className="flex justify-between text-lg font-black text-green-700"><span>Collect now</span><span>{inr(Math.max(Number(bill.total) - Number(bill.paid_amount), 0))}</span></div>
+              </>}
             </dl>
             <a href={`/print/bill/${bill.id}`} target="_blank" className="btn-ghost mt-3 w-full">🖨️ Print pre-bill</a>
             <div className="mt-2 grid grid-cols-3 gap-2">

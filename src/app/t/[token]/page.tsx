@@ -13,7 +13,7 @@ type GMenu = { restaurant: { name: string; address: string | null; phone: string
   table: { id: string; label: string; area: string }; categories: { id: string; name: string }[]; items: GItem[] };
 type GOrder = { id: string; kot_no: number; status: string; created_at: string; items: { name: string; qty: number; price: number; is_veg: boolean }[] };
 type GBill = { bill: null | { id: string; status: string; invoice_no: string | null; subtotal: number; discount: number; service_charge: number;
-  cgst: number; sgst: number; round_off: number; total: number; payment_method: string | null; paid_at: string | null };
+  cgst: number; sgst: number; round_off: number; total: number; paid_amount?: number; payment_method: string | null; paid_at: string | null };
   orders: GOrder[]; table_status: string };
 type CartLine = { id: string; qty: number; note?: string };
 
@@ -80,6 +80,7 @@ export default function GuestPage() {
   const cartCount = cartLines.reduce((s, c) => s + c.qty, 0);
   const cartSub = cartLines.reduce((s, c) => s + itemById[c.id].price * c.qty, 0);
   const cartTax = cartLines.reduce((s, c) => s + (itemById[c.id].price * c.qty * itemById[c.id].gst_rate) / 100, 0);
+  const gstOn = !!menu?.restaurant.gstin;
   const sc = menu ? (cartSub * menu.restaurant.service_charge_pct) / 100 : 0;
 
   const filtered = useMemo(() => {
@@ -120,7 +121,7 @@ export default function GuestPage() {
         handler: async (resp: Record<string, string>) => {
           const v = await fetch("/api/pay/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(resp) });
           const vj = await v.json();
-          flash(v.ok ? `Payment successful. Invoice ${vj.invoice_no}` : vj.error || "Payment verification failed");
+          flash(!v.ok ? vj.error || "Payment verification failed" : vj.partial ? `Payment received. ₹${Math.round(vj.due)} is still due because more items were added.` : `Payment successful. Invoice ${vj.invoice_no}`);
           loadBill();
         },
         modal: { ondismiss: () => setBusy(false) },
@@ -134,7 +135,8 @@ export default function GuestPage() {
     setBusy(true);
     const { data, error } = await sb().rpc("guest_demo_pay", { p_token: token, p_method: "demo" });
     setBusy(false);
-    flash(error ? errMsg(error) : `Payment received (demo). Invoice ${(data as { invoice_no: string }).invoice_no}`);
+    const d = data as { invoice_no?: string; partial?: boolean; due?: number } | null;
+    flash(error ? errMsg(error) : d?.partial ? `Payment received (demo). ₹${Math.round(d.due ?? 0)} is still due.` : `Payment received (demo). Invoice ${d?.invoice_no}`);
     loadBill();
   }
 
@@ -146,6 +148,7 @@ export default function GuestPage() {
   if (!menu) return <main className="flex min-h-screen items-center justify-center text-stone-500">Loading menu…</main>;
 
   const b = bill?.bill;
+  const due = b ? Math.max(Number(b.total) - Number(b.paid_amount ?? 0), 0) : 0;
   const activeOrders = (bill?.orders ?? []).filter((o) => !["served", "cancelled"].includes(o.status)).length;
 
   return (
@@ -227,7 +230,7 @@ export default function GuestPage() {
             );
           })}
           {!filtered.length && <p className="py-10 text-center text-sm text-stone-500">No dishes match your search.</p>}
-          <p className="py-6 text-center text-[11px] text-stone-400">Prices exclude GST{menu.restaurant.service_charge_pct > 0 ? ` and ${menu.restaurant.service_charge_pct}% service charge` : ""}.{menu.restaurant.gstin ? ` GSTIN ${menu.restaurant.gstin}` : ""}</p>
+          <p className="py-6 text-center text-[11px] text-stone-400">{gstOn ? `Prices exclude GST${menu.restaurant.service_charge_pct > 0 ? ` and ${menu.restaurant.service_charge_pct}% service charge` : ""}.` : menu.restaurant.service_charge_pct > 0 ? `Prices exclude ${menu.restaurant.service_charge_pct}% service charge.` : ""}{menu.restaurant.gstin ? ` GSTIN ${menu.restaurant.gstin}` : ""}</p>
         </div>
       )}
 
@@ -261,9 +264,13 @@ export default function GuestPage() {
                 <Row k="Item total" v={inr(b.subtotal)} />
                 {b.discount > 0 && <Row k="Discount" v={"− " + inr(b.discount)} />}
                 {b.service_charge > 0 && <Row k="Service charge" v={inr(b.service_charge)} />}
-                <Row k="CGST" v={inr(b.cgst)} /><Row k="SGST" v={inr(b.sgst)} />
+                {(gstOn || Number(b.cgst) > 0) && <><Row k="CGST" v={inr(b.cgst)} /><Row k="SGST" v={inr(b.sgst)} /></>}
                 {Number(b.round_off) !== 0 && <Row k="Round off" v={inr(b.round_off)} />}
                 <div className="mt-2 flex justify-between border-t border-stone-200 pt-2 text-base font-bold"><span>Grand total</span><span>{inr(b.total)}</span></div>
+                {b.status !== "paid" && Number(b.paid_amount ?? 0) > 0 && <>
+                  <Row k="Already paid" v={"− " + inr(b.paid_amount)} />
+                  <div className="flex justify-between text-base font-bold text-brand-700"><span>Balance due</span><span>{inr(due)}</span></div>
+                </>}
               </dl>
               {b.status === "paid" ? (
                 <div className="mt-4 rounded-lg bg-green-50 p-3 text-center text-sm text-green-800">
@@ -271,11 +278,11 @@ export default function GuestPage() {
                 </div>
               ) : (
                 <div className="mt-4 space-y-2">
-                  {payCfg?.razorpay && <button disabled={busy || b.total <= 0} onClick={payRazorpay} className="btn-primary w-full !py-3">Pay {inr0(b.total)} · UPI / Card / Netbanking</button>}
+                  {payCfg?.razorpay && <button disabled={busy || due <= 0} onClick={payRazorpay} className="btn-primary w-full !py-3">Pay {inr0(due)} · UPI / Card / Netbanking</button>}
                   {!payCfg?.razorpay && menu.restaurant.demo_mode && (
-                    <button disabled={busy || b.total <= 0} onClick={payDemo} className="btn-primary w-full !py-3">Pay {inr0(b.total)} with UPI (demo)</button>)}
+                    <button disabled={busy || due <= 0} onClick={payDemo} className="btn-primary w-full !py-3">Pay {inr0(due)} with UPI (demo)</button>)}
                   {menu.restaurant.upi_vpa && (
-                    <a className="btn-ghost w-full" href={`upi://pay?pa=${encodeURIComponent(menu.restaurant.upi_vpa)}&pn=${encodeURIComponent(menu.restaurant.upi_payee)}&am=${Number(b.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent("Table " + menu.table.label)}`}>
+                    <a className="btn-ghost w-full" href={`upi://pay?pa=${encodeURIComponent(menu.restaurant.upi_vpa)}&pn=${encodeURIComponent(menu.restaurant.upi_payee)}&am=${due.toFixed(2)}&cu=INR&tn=${encodeURIComponent("Table " + menu.table.label)}`}>
                       Pay with any UPI app (staff will confirm)</a>)}
                   <button onClick={() => request("bill", "Bill")} className="btn-ghost w-full">Pay at counter / cash</button>
                 </div>
@@ -321,8 +328,8 @@ export default function GuestPage() {
             <dl className="mt-3 space-y-1 text-sm text-stone-600">
               <Row k="Item total" v={inr(cartSub)} />
               {sc > 0 && <Row k="Service charge" v={inr(sc)} />}
-              <Row k="GST (CGST + SGST)" v={inr(cartTax + (sc * 5) / 100)} />
-              <div className="flex justify-between border-t pt-2 text-base font-bold text-stone-900"><span>To pay (approx.)</span><span>{inr0(cartSub + sc + cartTax + (sc * 5) / 100)}</span></div>
+              {gstOn && <Row k="GST (CGST + SGST)" v={inr(cartTax + (sc * 5) / 100)} />}
+              <div className="flex justify-between border-t pt-2 text-base font-bold text-stone-900"><span>To pay (approx.)</span><span>{inr0(cartSub + sc + (gstOn ? cartTax + (sc * 5) / 100 : 0))}</span></div>
             </dl>
             <button disabled={busy} onClick={placeOrder} className="btn-primary mt-4 w-full !py-3 text-base">{busy ? "Placing order…" : "Place order"}</button>
             <p className="mt-2 text-center text-[11px] text-stone-400">Your order goes straight to the kitchen. Pay at the end from “My orders & bill”.</p>

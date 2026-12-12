@@ -39,7 +39,7 @@ export type Order = { id: string; restaurant_id: string; bill_id: string; table_
 export type Bill = { id: string; restaurant_id: string; table_id: string | null; status: "open" | "paid" | "cancelled"; invoice_no: string | null;
   customer_name: string | null; customer_phone: string | null; customer_gstin: string | null; subtotal: number; discount: number;
   service_charge: number; taxable: number; cgst: number; sgst: number; round_off: number; total: number;
-  payment_method: string | null; payment_ref: string | null; opened_at: string; paid_at: string | null };
+  payment_method: string | null; payment_ref: string | null; opened_at: string; paid_at: string | null; paid_amount?: number };
 export type ServiceRequest = { id: string; restaurant_id: string; table_id: string; kind: "waiter" | "water" | "bill" | "cleaning";
   status: "open" | "done"; created_at: string };
 export type InventoryItem = { id: string; restaurant_id: string; name: string; unit: string; stock: number; reorder_level: number;

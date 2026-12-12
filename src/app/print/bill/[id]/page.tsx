@@ -28,6 +28,8 @@ export default function BillPrint() {
   });
   const paid = b.status === "paid";
   const halfRate = Number(r.default_gst_rate) / 2;
+  // Unregistered restaurants (no GSTIN) can't issue a tax invoice or show GST
+  const gstOn = !!r.gstin || Number(b.cgst) + Number(b.sgst) > 0;
 
   return (
     <Receipt ready={orders.length > 0 || paid}>
@@ -38,7 +40,7 @@ export default function BillPrint() {
         {r.gstin && <div>GSTIN: {r.gstin}</div>}{r.fssai && <div>FSSAI: {r.fssai}</div>}
       </div>
       <Hr />
-      <div className="text-center font-black">{paid ? "TAX INVOICE" : "PRE-BILL (NOT A TAX INVOICE)"}</div>
+      <div className="text-center font-black">{paid ? (gstOn ? "TAX INVOICE" : "BILL") : `PRE-BILL${gstOn ? " (NOT A TAX INVOICE)" : ""}`}</div>
       <Hr />
       {paid && <div className="flex justify-between"><span>Inv No: {b.invoice_no}</span></div>}
       <div className="flex justify-between"><span>Date: {istDateTime(paid ? b.paid_at! : new Date())}</span></div>
@@ -54,9 +56,9 @@ export default function BillPrint() {
       <Line k="Sub Total" v={n2(b.subtotal)} />
       {Number(b.discount) > 0 && <Line k="Discount" v={"-" + n2(b.discount)} />}
       {Number(b.service_charge) > 0 && <Line k={`Service Charge @${Number(r.service_charge_pct)}%`} v={n2(b.service_charge)} />}
-      <Line k="Taxable Value" v={n2(b.taxable)} />
-      <Line k={`CGST @${halfRate}%`} v={n2(b.cgst)} />
-      <Line k={`SGST @${halfRate}%`} v={n2(b.sgst)} />
+      {gstOn && <Line k="Taxable Value" v={n2(b.taxable)} />}
+      {gstOn && <Line k={`CGST @${halfRate}%`} v={n2(b.cgst)} />}
+      {gstOn && <Line k={`SGST @${halfRate}%`} v={n2(b.sgst)} />}
       {Number(b.round_off) !== 0 && <Line k="Round Off" v={n2(b.round_off)} />}
       <Hr />
       <div className="flex justify-between text-[15px] font-black"><span>GRAND TOTAL</span><span>₹{n2(b.total)}</span></div>
@@ -66,7 +68,8 @@ export default function BillPrint() {
         <div className="flex flex-col items-center"><div>Scan to pay with any UPI app</div>
           <QR value={`upi://pay?pa=${encodeURIComponent(r.upi_vpa)}&pn=${encodeURIComponent(r.upi_payee || r.name)}&am=${n2(b.total)}&cu=INR&tn=${encodeURIComponent("Table " + (b.dining_tables?.label ?? ""))}`} size={120} />
           <div>{r.upi_vpa}</div></div>) : null}
-      <div className="mt-1 text-[11px]">SAC 996331 · Restaurant service · Prices exclusive of GST</div>
+      {gstOn && <div className="mt-1 text-[11px]">SAC 996331 · Restaurant service · Prices exclusive of GST</div>}
+      {Number(b.paid_amount ?? 0) > 0 && !paid && <div>Paid online: {n2(b.paid_amount!)} · Balance: {n2(Math.max(Number(b.total) - Number(b.paid_amount), 0))}</div>}
       <Hr />
       <div className="text-center">{r.bill_footer}</div>
       <div className="text-center text-[10px]">Powered by Arnvix Dinein</div>
