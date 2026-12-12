@@ -4,11 +4,12 @@ import { useParams } from "next/navigation";
 import Script from "next/script";
 import { sb } from "@/lib/supabase";
 import { errMsg, inr, inr0, istTime } from "@/lib/format";
+import { brandStyle } from "@/lib/brand";
 
 type GItem = { id: string; category_id: string | null; name: string; description: string | null; price: number; gst_rate: number;
   is_veg: boolean; is_available: boolean; is_bestseller: boolean; image_url: string | null; prep_minutes: number };
 type GMenu = { restaurant: { name: string; address: string | null; phone: string | null; upi_vpa: string | null; upi_payee: string;
-  service_charge_pct: number; demo_mode: boolean; gstin: string | null };
+  service_charge_pct: number; demo_mode: boolean; gstin: string | null; logo_url?: string | null; brand_color?: string | null; accepting?: boolean };
   table: { id: string; label: string; area: string }; categories: { id: string; name: string }[]; items: GItem[] };
 type GOrder = { id: string; kot_no: number; status: string; created_at: string; items: { name: string; qty: number; price: number; is_veg: boolean }[] };
 type GBill = { bill: null | { id: string; status: string; invoice_no: string | null; subtotal: number; discount: number; service_charge: number;
@@ -148,13 +149,16 @@ export default function GuestPage() {
   const activeOrders = (bill?.orders ?? []).filter((o) => !["served", "cancelled"].includes(o.status)).length;
 
   return (
-    <main className="mx-auto min-h-screen max-w-xl bg-stone-50 pb-28">
+    <main className="mx-auto min-h-screen max-w-xl bg-stone-50 pb-28" style={brandStyle(menu.restaurant.brand_color)}>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <header className="sticky top-0 z-20 bg-white/95 shadow-sm backdrop-blur">
         <div className="flex items-center justify-between px-4 pt-3">
-          <div>
+          <div className="flex items-center gap-2">
+            {menu.restaurant.logo_url && /* eslint-disable-next-line @next/next/no-img-element */ <img src={menu.restaurant.logo_url} alt="" className="h-10 w-10 rounded-lg object-cover" />}
+            <div>
             <h1 className="text-lg font-bold leading-tight">{menu.restaurant.name}</h1>
             <p className="text-xs text-stone-500">Table <b className="text-stone-800">{menu.table.label}</b> · {menu.table.area}</p>
+            </div>
           </div>
           <button onClick={() => request("waiter", "Waiter")} className="btn-ghost !px-3 !py-1.5 text-xs">🙋 Call waiter</button>
         </div>
@@ -281,7 +285,10 @@ export default function GuestPage() {
         </div>
       )}
 
-      {tab === "menu" && cartCount > 0 && !cartOpen && (
+      {menu.restaurant.accepting === false && (
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl bg-stone-900 p-4 text-center text-sm text-white">Online ordering is paused right now. Please order with the staff.</div>
+      )}
+      {menu.restaurant.accepting !== false && tab === "menu" && cartCount > 0 && !cartOpen && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl p-3">
           <button onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between rounded-xl bg-brand-600 px-4 py-3 text-white shadow-lg">
             <span className="text-sm font-semibold">{cartCount} item{cartCount > 1 ? "s" : ""} · {inr0(cartSub)}</span>

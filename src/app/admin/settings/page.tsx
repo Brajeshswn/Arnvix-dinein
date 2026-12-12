@@ -3,20 +3,26 @@ import { useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useStaff } from "@/components/staff";
 import { errMsg } from "@/lib/format";
-import type { Restaurant, Staff } from "@/lib/types";
+import Link from "next/link";
+import { INDIAN_STATES, type Restaurant } from "@/lib/types";
+import { isHexColor } from "@/lib/brand";
 
 export default function Settings() {
   const { restaurant, reloadRestaurant } = useStaff();
   const [f, setF] = useState<Restaurant>(restaurant);
-  const [staff, setStaff] = useState<Staff[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { sb().from("staff").select("*").order("role").then(({ data }) => setStaff(data ?? [])); }, []);
+  useEffect(() => { setF(restaurant); }, [restaurant]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const { id, ...rest } = f;
-    const { error } = await sb().from("restaurants").update({ ...rest, service_charge_pct: Number(f.service_charge_pct), default_gst_rate: Number(f.default_gst_rate),
-      gstin: f.gstin?.toUpperCase() || null, upi_vpa: f.upi_vpa?.trim() || null }).eq("id", id);
+    if (f.brand_color && !isHexColor(f.brand_color)) { setMsg("Brand colour must look like #ea580c"); return; }
+    const editable = { name: f.name, legal_name: f.legal_name || null, address: f.address || null, phone: f.phone || null, email: f.email || null,
+      fssai: f.fssai || null, bill_footer: f.bill_footer, invoice_prefix: f.invoice_prefix, upi_payee: f.upi_payee || null,
+      auto_accept_orders: f.auto_accept_orders, auto_print_kot: f.auto_print_kot, demo_mode: f.demo_mode,
+      city: f.city || null, state: f.state || null, logo_url: f.logo_url?.trim() || null, brand_color: f.brand_color || null,
+      owner_name: f.owner_name || null, owner_phone: f.owner_phone || null };
+    const { error } = await sb().from("restaurants").update({ ...editable, service_charge_pct: Number(f.service_charge_pct), default_gst_rate: Number(f.default_gst_rate),
+      gstin: f.gstin?.toUpperCase() || null, upi_vpa: f.upi_vpa?.trim() || null }).eq("id", f.id);
     setMsg(error ? errMsg(error) : "Settings saved"); reloadRestaurant();
   }
   const txt = (k: keyof Restaurant, label: string, ph = "", span = false) => (
@@ -34,8 +40,22 @@ export default function Settings() {
           <div className="grid gap-3 sm:grid-cols-2">
             {txt("name", "Restaurant name")}{txt("legal_name", "Legal name")}{txt("address", "Address", "", true)}
             {txt("phone", "Phone")}{txt("email", "Email")}{txt("gstin", "GSTIN", "09ABCDE1234F1Z5")}{txt("fssai", "FSSAI licence no.")}
+            {txt("city", "City")}
+            <div><label className="label">State (decides CGST+SGST or IGST)</label>
+              <select className="input" value={f.state ?? ""} onChange={(e) => setF({ ...f, state: e.target.value })}>
+                <option value="">Select state</option>{INDIAN_STATES.map((s) => <option key={s}>{s}</option>)}</select></div>
+            {txt("owner_name", "Owner name")}{txt("owner_phone", "Owner mobile")}
             {txt("bill_footer", "Bill footer message", "", true)}
           </div></section>
+        <section className="card p-5"><h2 className="mb-4 font-bold">Branding (guest menu, staff app and QR stickers)</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {txt("logo_url", "Logo image URL", "https://…/logo.png")}
+            <div><label className="label">Brand colour</label>
+              <div className="flex gap-2"><input type="color" className="h-10 w-14 rounded border border-stone-300" value={f.brand_color && isHexColor(f.brand_color) ? f.brand_color : "#ea580c"}
+                onChange={(e) => setF({ ...f, brand_color: e.target.value })} />
+                <input className="input" placeholder="#ea580c" value={f.brand_color ?? ""} onChange={(e) => setF({ ...f, brand_color: e.target.value })} /></div></div>
+          </div>
+          <p className="mt-2 text-xs text-stone-500">Guests see your logo and colour when they scan the table QR.</p></section>
         <section className="card p-5"><h2 className="mb-4 font-bold">Tax & billing</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             {txt("default_gst_rate", "GST % on service charge")}{txt("service_charge_pct", "Service charge %", "0 = none")}{txt("invoice_prefix", "Invoice prefix")}
@@ -51,9 +71,7 @@ export default function Settings() {
         </section>
         <div className="flex items-center gap-3"><button className="btn-primary">Save settings</button>{msg && <span className="text-sm">{msg}</span>}</div>
       </form>
-      <section className="card p-5"><h2 className="mb-3 font-bold">Staff</h2>
-        <table className="w-full text-sm"><tbody>{staff.map((s) => <tr key={s.user_id} className="border-t border-stone-100"><td className="py-2">{s.name}</td><td className="capitalize">{s.role}</td></tr>)}</tbody></table>
-        <p className="mt-2 text-xs text-stone-500">Roles: owner and manager have full access; cashier handles billing; waiter/captain handles floor and orders; kitchen sees the KDS, menu and stock.</p></section>
+      <p className="text-sm text-stone-500">Manage logins in <Link href="/admin/staff" className="underline">Staff logins</Link> and your subscription in <Link href="/admin/billing" className="underline">Plan & Billing</Link>.</p>
     </div>
   );
 }

@@ -31,6 +31,20 @@ export function errMsg(e: unknown): string {
     NO_OPEN_BILL: "There is no open bill for this table.",
     DEMO_DISABLED: "Online payment is not set up yet. Please pay at the counter.",
     PAID_BILL_LOCKED: "Paid bills can only be changed by a manager.",
+    RESTAURANT_INACTIVE: "This restaurant is not accepting orders right now. Please ask the staff.",
+    PLAN_LIMIT_TABLES: "Your plan's table limit is reached. Upgrade the plan in Billing to add more tables.",
+    PLAN_LIMIT_STAFF: "Your plan's staff limit is reached. Upgrade the plan in Billing to add more staff.",
+    PLAN_TOO_SMALL_TABLES: "You have more tables than this plan allows. Pick a bigger plan or deactivate some tables.",
+    PLAN_TOO_SMALL_STAFF: "You have more staff logins than this plan allows. Pick a bigger plan or remove some staff.",
+    EMAIL_EXISTS: "An account with this email already exists.",
+    INVALID_EMAIL: "Please enter a valid email address.",
+    WEAK_PASSWORD: "Password must be at least 8 characters.",
+    BILLING_FIELDS_LOCKED: "Plan and subscription details can only be changed from Billing.",
+    ALREADY_ONBOARDED: "This account already has a restaurant.",
+    ONLY_OWNER_CAN_ADD_MANAGERS: "Only the owner can add owners or managers.",
+    CANNOT_REMOVE_SELF: "You can't remove your own login.",
+    NAME_REQUIRED: "Please enter a name.",
+    TOO_MANY_ATTEMPTS: "Too many attempts. Please try again in an hour.",
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
   return m;

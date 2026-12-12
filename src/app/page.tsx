@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { SiteFooter, SiteHeader, getPublicData } from "@/components/site";
+import { inr0 } from "@/lib/format";
+
+export const revalidate = 300;
 
 const FEATURES = [
   ["📱", "QR table ordering", "Guests scan the table QR, browse a veg/non-veg marked menu, order and track every dish live. No app download."],
@@ -9,25 +13,23 @@ const FEATURES = [
   ["📈", "Reports for owners", "Live dashboard, item-wise sales, busy hours, payment mix, GST summary and invoice register export for your CA or Tally."],
 ];
 
-export default function Home() {
+export default async function Home() {
   const demo = process.env.NEXT_PUBLIC_DEMO_TABLE_TOKEN;
+  const { plans, co } = await getPublicData();
   return (
     <main>
       <section className="bg-gradient-to-br from-stone-900 via-stone-900 to-brand-700 text-white">
         <div className="mx-auto max-w-6xl px-6 py-6">
-          <div className="flex items-center justify-between">
-            <div className="text-2xl font-black text-brand-500">Arnvix<span className="text-white"> Dinein</span></div>
-            <Link href="/login" className="btn-ghost !border-white/30 !bg-white/10 !text-white">Staff login</Link>
-          </div>
+          <SiteHeader dark />
           <div className="grid items-center gap-10 py-16 lg:grid-cols-2">
             <div>
               <h1 className="text-4xl font-black leading-tight md:text-5xl">Scan. Order. Pay.<br /><span className="text-brand-500">Your restaurant runs itself.</span></h1>
               <p className="mt-4 max-w-lg text-lg text-stone-300">Restaurant management built for India: QR ordering, UPI payments, live kitchen display, GST billing, inventory and reports in one place.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                {demo && <Link href={`/t/${demo}`} className="btn-primary !px-6 !py-3 text-base">Try guest ordering (Table T1)</Link>}
-                <Link href="/login" className="btn-ghost !px-6 !py-3 text-base">Open owner dashboard</Link>
+                <Link href="/signup" className="btn-primary !px-6 !py-3 text-base">Start {co?.trial_days ?? 14}-day free trial</Link>
+                {demo && <Link href={`/t/${demo}`} className="btn-ghost !px-6 !py-3 text-base">See the guest QR menu</Link>}
               </div>
-              <p className="mt-3 text-sm text-stone-400">Demo staff logins on the login page · password <code className="text-white">Demo@1234</code></p>
+              <p className="mt-3 text-sm text-stone-400">No card needed · Set up in minutes · Works on any phone, tablet or PC</p>
             </div>
             <div className="hidden rounded-2xl bg-white/5 p-6 ring-1 ring-white/10 lg:block">
               <ol className="space-y-4 text-sm">
@@ -51,7 +53,36 @@ export default function Home() {
             <div key={r}><div className="font-bold">{r}</div><div className="text-sm text-stone-600">{d}</div></div>))}
         </div>
       </section>
-      <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">Arnvix Dinein · demo build · sample data only</footer>
+      <section id="pricing" className="bg-white py-16">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="text-center text-3xl font-black">Simple pricing for every restaurant</h2>
+          <p className="mt-2 text-center text-stone-600">Start free for {co?.trial_days ?? 14} days. Pay monthly, or yearly and get 2 months free. Prices exclude 18% GST.</p>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {plans.map((p) => (
+              <div key={p.id} className={`card flex flex-col p-6 ${p.is_popular ? "ring-2 ring-brand-500" : ""}`}>
+                <div className="flex items-center justify-between"><h3 className="text-xl font-bold">{p.name}</h3>{p.is_popular && <span className="badge bg-brand-600 text-white">Most popular</span>}</div>
+                <p className="text-sm text-stone-500">{p.tagline}</p>
+                <div className="mt-4 text-4xl font-black">{inr0(p.price_monthly)}<span className="text-base font-medium text-stone-500">/month</span></div>
+                <div className="text-xs text-stone-500">or {inr0(p.price_yearly)}/year</div>
+                <ul className="mt-4 flex-1 space-y-2 text-sm">{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
+                <Link href={`/signup?plan=${p.id}`} className={`${p.is_popular ? "btn-primary" : "btn-dark"} mt-6 w-full`}>Start free trial</Link>
+              </div>))}
+          </div>
+          <p className="mt-6 text-center text-sm text-stone-500">Need a chain or custom setup? <Link href="/contact" className="underline">Talk to us</Link>.</p>
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-6 py-16">
+        <h2 className="text-center text-2xl font-black">Questions</h2>
+        <div className="mt-6 space-y-3">
+          {[["Do guests need to download an app?", "No. They scan the QR on the table and the menu opens in their phone's browser."],
+            ["Which printers work?", "Any 80mm thermal printer connected to the kitchen or billing PC, or a Bluetooth printer through the browser's print dialog."],
+            ["Does it handle GST?", "Yes. Bills show CGST and SGST, invoice numbers restart every financial year, and the GST summary exports for your CA."],
+            ["Where does guest payment money go?", "Straight to your own Razorpay or UPI account. We never hold your money."],
+            ["Can I cancel anytime?", "Yes. There's no lock-in. See the refund policy for details."]].map(([q, a]) => (
+            <details key={q} className="card p-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-sm text-stone-600">{a}</p></details>))}
+        </div>
+      </section>
+      <SiteFooter co={co} />
     </main>
   );
 }

@@ -24,7 +24,12 @@ export default function Login() {
     if (error) { setErr(error.message); return; }
     const next = new URLSearchParams(location.search).get("next");
     const { data } = await sb().from("staff").select("role").maybeSingle();
-    location.href = next && next.startsWith("/") ? next : data?.role === "kitchen" ? "/admin/kitchen" : data?.role === "waiter" ? "/admin/floor" : "/admin";
+    if (!data) {
+      const { data: isPlatform } = await sb().rpc("am_platform_admin");
+      location.href = isPlatform ? "/platform" : "/onboard";
+      return;
+    }
+    location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : data.role === "kitchen" ? "/admin/kitchen" : data.role === "waiter" ? "/admin/floor" : "/admin";
   }
 
   return (
@@ -38,8 +43,9 @@ export default function Login() {
           {err && <p className="text-sm text-red-600">{err}</p>}
           <button disabled={busy} className="btn-primary w-full">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
+        <p className="mt-3 text-center text-sm text-stone-600">New restaurant? <Link href="/signup" className="font-semibold text-brand-700 underline">Start a free trial</Link></p>
         <div className="card mt-4 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Demo accounts · password Demo@1234</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Demo restaurant · password Demo@1234</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {DEMO.map((d) => (
               <button key={d.email} disabled={busy} onClick={() => signIn(undefined, d.email, "Demo@1234")} className="btn-ghost !text-xs">Sign in as {d.role}</button>

@@ -5,6 +5,7 @@ import { sb } from "@/lib/supabase";
 import { useLive, useStaff } from "@/components/staff";
 import { inr0, istToday } from "@/lib/format";
 import type { InventoryItem } from "@/lib/types";
+import { GettingStarted } from "@/components/getting-started";
 
 type Report = { summary: { bills: number; net: number; avg_bill: number; cgst: number; sgst: number };
   by_day: { day: string; amount: number; bills: number }[]; top_items: { name: string; qty: number; amount: number }[];
@@ -51,6 +52,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <GettingStarted />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-2xl font-bold">Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"} 👋</h1>
           <p className="text-sm text-stone-500">Live view of {restaurant.name}</p></div>

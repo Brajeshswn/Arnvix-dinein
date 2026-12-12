@@ -3,7 +3,27 @@ export type Restaurant = {
   gstin: string | null; fssai: string | null; upi_vpa: string | null; upi_payee: string | null;
   service_charge_pct: number; default_gst_rate: number; auto_accept_orders: boolean; auto_print_kot: boolean;
   demo_mode: boolean; invoice_prefix: string; bill_footer: string | null;
+  slug: string | null; status: "trial" | "active" | "suspended" | "cancelled"; plan_id: string; billing_cycle: "monthly" | "yearly";
+  trial_ends_at: string | null; paid_until: string | null; suspended_reason: string | null; owner_name: string | null;
+  owner_phone: string | null; city: string | null; state: string | null; logo_url: string | null; brand_color: string | null;
+  signup_source: string; created_at: string;
 };
+export type Plan = { id: string; name: string; tagline: string | null; price_monthly: number; price_yearly: number;
+  max_tables: number | null; max_staff: number | null; features: string[]; is_active: boolean; is_popular: boolean; sort: number };
+export type Access = { access: "ok" | "trial_expired" | "expired" | "suspended" | "cancelled"; status: Restaurant["status"]; plan: Plan;
+  billing_cycle: "monthly" | "yearly"; trial_ends_at: string | null; paid_until: string | null; suspended_reason: string | null;
+  tables: number; staff: number };
+export type SubInvoice = { id: string; restaurant_id: string; invoice_no: string | null; plan_id: string; cycle: string; months: number;
+  period_start: string | null; period_end: string | null; taxable: number; cgst: number; sgst: number; igst: number; total: number;
+  status: "pending" | "paid" | "failed" | "void"; provider: string; provider_order_id: string | null; provider_payment_id: string | null;
+  note: string | null; bill_to: Record<string, string | null> | null; paid_at: string | null; created_at: string };
+export type PlatformSettings = { id: number; company_name: string; legal_name: string | null; gstin: string | null; address: string | null;
+  state: string | null; email: string | null; phone: string | null; website: string | null; invoice_prefix: string; sac: string;
+  gst_rate: number; trial_days: number; grace_days: number; demo_payments: boolean; updated_at?: string };
+export const INDIAN_STATES = ["Andaman and Nicobar Islands","Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chandigarh","Chhattisgarh",
+  "Dadra and Nagar Haveli and Daman and Diu","Delhi","Goa","Gujarat","Haryana","Himachal Pradesh","Jammu and Kashmir","Jharkhand","Karnataka",
+  "Kerala","Ladakh","Lakshadweep","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Puducherry","Punjab",
+  "Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal"];
 export type DiningTable = { id: string; restaurant_id: string; label: string; area: string; seats: number; qr_token: string;
   status: "free" | "occupied" | "bill_requested"; is_active: boolean; sort: number };
 export type Category = { id: string; restaurant_id: string; name: string; sort: number; is_active: boolean };
