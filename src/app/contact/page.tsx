@@ -32,7 +32,7 @@ export default async function Page() {
   const { co } = await getPublicData();
   const name = co?.legal_name ?? co?.company_name ?? "ARNVIX Technology";
   const email = co?.email || "info@arnvix.com";
-  const phone = co?.phone || "+91 9934 38940";
+  const phone = co?.phone || "+91 99344 38940";
   const digits = phone.replace(/\D/g, "");
   const address = co?.address || "In front of Hotel Bliss, Jakariyapur, Patna";
   const state = co?.state || "Bihar";
