@@ -12,14 +12,15 @@ export async function getPublicData() {
 }
 
 export function SiteHeader({ dark = false }: { dark?: boolean }) {
+  // Compact on phones so both buttons always fit (360px wide screens and the Android app).
   return (
-    <div className={`flex items-center justify-between gap-3 ${dark ? "text-white" : ""}`}>
-      <Link href="/" className="text-2xl font-black text-brand-500">Arnvix<span className={dark ? "text-white" : "text-stone-900"}> Dinein</span></Link>
-      <nav className="flex items-center gap-2 text-sm">
+    <div className={`flex items-center justify-between gap-2 ${dark ? "text-white" : ""}`}>
+      <Link href="/" className="shrink-0 whitespace-nowrap text-lg font-black text-brand-500 sm:text-2xl">Arnvix<span className={dark ? "text-white" : "text-stone-900"}> Dinein</span></Link>
+      <nav className="flex min-w-0 items-center gap-1.5 text-sm sm:gap-2">
         <Link href="/#pricing" className="hidden px-2 font-semibold sm:inline">Pricing</Link>
         <Link href="/contact" className="hidden px-2 font-semibold sm:inline">Contact</Link>
-        <Link href="/login" className={`btn-ghost ${dark ? "!border-white/30 !bg-white/10 !text-white" : ""}`}>Login</Link>
-        <Link href="/signup" className="btn-primary">Start free trial</Link>
+        <a href="/login" className={`btn-ghost !px-3 !py-1.5 !text-xs sm:!px-4 sm:!py-2 sm:!text-sm ${dark ? "!border-white/30 !bg-white/10 !text-white" : ""}`}>Login</a>
+        <a href="/signup" className="btn-primary whitespace-nowrap !px-3 !py-1.5 !text-xs sm:!px-4 sm:!py-2 sm:!text-sm"><span className="sm:hidden">Free trial</span><span className="hidden sm:inline">Start free trial</span></a>
       </nav>
     </div>
   );
