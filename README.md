@@ -20,3 +20,12 @@ Stack: Next.js 16 (App Router) · Supabase (Postgres, Auth, Realtime, RLS) · Ra
 5. Turn off **Demo mode** in Settings before going live.
 
 Demo logins (password `Demo@1234`): owner@ / kitchen@ / waiter@ / cashier@example.com
+
+## Repository status (17 Dec 2026)
+
+This repository was created from the saved source archive plus the 12 Dec security changes.
+The live site (arnvix-dinein.vercel.app) has some newer files that are not in here yet:
+UPI QR on bills (`src/lib/upi.ts`), installable app (`manifest.ts`, `app-icon`, `sw.js`, `install-app.tsx`),
+`stale-guard.tsx`, photo uploads (`upload.ts`, `image-picker.tsx`), `/setup-admin`, migration 0005,
+and updated versions of the admin billing/floor/menu/settings/staff, login, signup, home, contact and print pages.
+They must be added before deploying from this repository, or those features will be lost.
