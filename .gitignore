@@ -39,3 +39,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+*.jks
+*.keystore
+*.p12
+keystore-password.txt
+signing/
+service-account*.json
+
+# supabase local
+supabase/.temp/
+supabase/.branches/
