@@ -15,7 +15,8 @@ type GMenu = { restaurant: { name: string; address: string | null; phone: string
 type GOrder = { id: string; kot_no: number; status: string; created_at: string; items: { name: string; qty: number; price: number; is_veg: boolean }[] };
 type GBill = { bill: null | { id: string; status: string; invoice_no: string | null; subtotal: number; discount: number; service_charge: number;
   cgst: number; sgst: number; round_off: number; total: number; paid_amount?: number; payment_method: string | null; paid_at: string | null };
-  orders: GOrder[]; table_status: string };
+  orders: GOrder[]; table_status: string; access?: "open" | "allowed" | "pending" | "denied" | "none"; phones?: GPhone[] };
+type GPhone = { id: string; name: string | null; status: "allowed" | "pending" | "denied"; me: boolean };
 type CartLine = { id: string; qty: number; note?: string };
 
 declare global { interface Window { Razorpay?: new (opts: Record<string, unknown>) => { open: () => void } } }
@@ -23,6 +24,16 @@ declare global { interface Window { Razorpay?: new (opts: Record<string, unknown
 const STATUS_STEPS = ["placed", "accepted", "preparing", "ready", "served"];
 const STATUS_LABEL: Record<string, string> = { placed: "Sent to restaurant", accepted: "Accepted", preparing: "Being prepared",
   ready: "Ready, coming to your table", served: "Served", cancelled: "Cancelled" };
+
+// A random secret that identifies this phone's browser on this table. The first order locks the table to it.
+const memoryIds: Record<string, string> = {};
+function deviceId(token: string): string {
+  const key = `device:${token}`;
+  try { const saved = localStorage.getItem(key); if (saved && /^[0-9a-f]{32}$/.test(saved)) return saved; } catch {}
+  const id = memoryIds[key] ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(key, id); } catch {}
+  return id;
+}
 
 function VegMark({ veg }: { veg: boolean }) { return <span className={veg ? "veg-dot" : "nonveg-dot"} aria-label={veg ? "Veg" : "Non-veg"} />; }
 
@@ -51,7 +62,7 @@ export default function GuestPage() {
     if (error) setError(errMsg(error)); else setMenu(data as GMenu);
   }, [token]);
   const loadBill = useCallback(async () => {
-    const { data } = await sb().rpc("guest_bill", { p_token: token });
+    const { data } = await sb().rpc("guest_bill", { p_token: token, p_device: deviceId(token) });
     if (data) setBill(data as GBill);
   }, [token]);
 
@@ -95,19 +106,41 @@ export default function GuestPage() {
     setBusy(true);
     localStorage.setItem("guest:name", name);
     const { data, error } = await sb().rpc("guest_place_order", {
-      p_token: token, p_items: cartLines.map((c) => ({ id: c.id, qty: c.qty, note: c.note ?? null })), p_note: note || null, p_name: name || null,
+      p_token: token, p_items: cartLines.map((c) => ({ id: c.id, qty: c.qty, note: c.note ?? null })), p_note: note || null, p_name: name || null, p_device: deviceId(token),
     });
     setBusy(false);
-    if (error) { flash(errMsg(error)); loadMenu(); return; }
+    if (error) { flash(errMsg(error)); loadMenu(); loadBill(); return; }
     setCart([]); setNote(""); setCartOpen(false); setTab("orders");
     playSound("tap", 1, 0.35);
     flash(`Order placed! KOT #${(data as { kot_no: number }).kot_no} sent to the kitchen.`);
     loadBill();
   }
 
+  async function join() {
+    if (!name.trim()) { flash("Please enter your name."); return; }
+    setBusy(true);
+    try { localStorage.setItem("guest:name", name); } catch {}
+    const { error } = await sb().rpc("guest_join", { p_token: token, p_device: deviceId(token), p_name: name.trim().slice(0, 40) });
+    setBusy(false);
+    if (error) flash(errMsg(error));
+    loadBill();
+  }
+  async function answer(p: GPhone, allow: boolean) {
+    setBusy(true);
+    const { error } = await sb().rpc("guest_answer_join", { p_token: token, p_device: deviceId(token), p_request: p.id, p_allow: allow });
+    setBusy(false);
+    flash(error ? errMsg(error) : allow ? `${p.name} can now order on this table.` : `${p.name} can't order on this table.`);
+    loadBill();
+  }
+  async function demoRelease() {
+    const { error } = await sb().rpc("guest_demo_release", { p_token: token });
+    if (error) flash(errMsg(error));
+    loadBill();
+  }
+
   async function request(kind: string, label: string) {
     unlockAudio(); playSound(kind as SoundKind, 1, 0.35);
-    const { error } = await sb().rpc("guest_request", { p_token: token, p_kind: kind });
+    const { error } = await sb().rpc("guest_request", { p_token: token, p_kind: kind, p_device: deviceId(token) });
     flash(error ? errMsg(error) : `${label} request sent. Staff will be with you shortly.`);
     loadBill();
   }
@@ -115,7 +148,7 @@ export default function GuestPage() {
   async function payRazorpay() {
     setBusy(true);
     try {
-      const r = await fetch("/api/pay/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) });
+      const r = await fetch("/api/pay/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, device: deviceId(token) }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Could not start payment");
       if (!window.Razorpay) throw new Error("Payment window failed to load. Check your connection.");
@@ -137,7 +170,7 @@ export default function GuestPage() {
 
   async function payDemo() {
     setBusy(true);
-    const { data, error } = await sb().rpc("guest_demo_pay", { p_token: token, p_method: "demo" });
+    const { data, error } = await sb().rpc("guest_demo_pay", { p_token: token, p_method: "demo", p_device: deviceId(token) });
     setBusy(false);
     const d = data as { invoice_no?: string; partial?: boolean; due?: number } | null;
     flash(error ? errMsg(error) : d?.partial ? `Payment received (demo). ₹${Math.round(d.due ?? 0)} is still due.` : `Payment received (demo). Invoice ${d?.invoice_no}`);
@@ -153,6 +186,10 @@ export default function GuestPage() {
 
   const b = bill?.bill;
   const due = b ? Math.max(Number(b.total) - Number(b.paid_amount ?? 0), 0) : 0;
+  const lockedOut = !!bill?.access && !["open", "allowed"].includes(bill.access);
+  const phones = bill?.phones ?? [];
+  const waiting = phones.filter((p) => p.status === "pending");
+  const denied = phones.filter((p) => p.status === "denied");
   const activeOrders = (bill?.orders ?? []).filter((o) => !["served", "cancelled"].includes(o.status)).length;
 
   return (
@@ -167,7 +204,7 @@ export default function GuestPage() {
             <p className="text-xs text-stone-500">Table <b className="text-stone-800">{menu.table.label}</b> · {menu.table.area}</p>
             </div>
           </div>
-          <button onClick={() => request("waiter", "Waiter")} className="btn-ghost !px-3 !py-1.5 text-xs">🙋 Call waiter</button>
+          {!lockedOut && <button onClick={() => request("waiter", "Waiter")} className="btn-ghost !px-3 !py-1.5 text-xs">🙋 Call waiter</button>}
         </div>
         <div className="mt-3 flex border-b border-stone-200 px-4 text-sm font-semibold">
           {(["menu", "orders"] as const).map((t) => (
@@ -196,6 +233,32 @@ export default function GuestPage() {
         )}
       </header>
 
+      {waiting.map((p) => (
+        <div key={p.id} className="mx-4 mt-4 rounded-xl border-2 border-brand-500 bg-white p-4 shadow-sm">
+          <p className="text-sm"><b>{p.name}</b> wants to join Table {menu.table.label}.</p>
+          <p className="mt-1 text-xs text-stone-500">Tap Allow only if you know them. They will be able to order on your bill.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button disabled={busy} onClick={() => answer(p, false)} className="btn-ghost">Deny</button>
+            <button disabled={busy} onClick={() => answer(p, true)} className="btn-green">Allow</button>
+          </div>
+        </div>
+      ))}
+      {lockedOut && (
+        <div className="card mx-4 mt-4 p-5 text-center">
+          <h2 className="text-lg font-bold">Table {menu.table.label} is occupied</h2>
+          {bill?.access === "pending" ? (
+            <p className="mt-2 text-sm text-stone-600">Your request is sent. Ask someone at the table to tap <b>Allow</b> on their phone.</p>
+          ) : bill?.access === "denied" ? (
+            <p className="mt-2 text-sm text-stone-600">Your request to join was not allowed. If this is your table, please ask the staff for help.</p>
+          ) : (<>
+            <p className="mt-2 text-sm text-stone-600">Sitting here too? Enter your name and ask to join. If you are at another table, please scan the QR on your own table.</p>
+            <input className="input mt-3" placeholder="Your name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            <button disabled={busy} onClick={join} className="btn-primary mt-2 w-full">Ask to join</button>
+          </>)}
+          {menu.restaurant.demo_mode && <button onClick={demoRelease} className="mt-3 text-xs font-semibold text-stone-500 underline">Demo only: release this table and start as a new guest</button>}
+        </div>
+      )}
+
       {tab === "menu" && (
         <div className="px-4">
           {menu.categories.map((c) => {
@@ -223,6 +286,7 @@ export default function GuestPage() {
                             <img src={i.image_url} alt={i.name} loading="lazy" className="mb-[-14px] h-24 w-28 rounded-xl object-cover shadow-sm" />
                           )}
                           {!i.is_available ? <span className="relative rounded-lg bg-white px-2 py-1 text-xs font-semibold text-red-600 shadow">Sold out</span>
+                            : lockedOut ? null
                             : q === 0 ? <button onClick={() => setQty(i.id, 1)} className="relative w-24 rounded-lg border border-brand-600 bg-white py-1.5 text-sm font-bold text-brand-700 shadow">ADD</button>
                             : <div className="relative flex w-24 items-center justify-between rounded-lg bg-brand-600 text-white shadow">
                                 <button onClick={() => setQty(i.id, q - 1)} className="px-3 py-1.5 text-lg font-bold">−</button>
@@ -244,12 +308,12 @@ export default function GuestPage() {
 
       {tab === "orders" && (
         <div className="space-y-4 px-4 pt-4">
-          <div className="grid grid-cols-3 gap-2">
+          {!lockedOut && <div className="grid grid-cols-3 gap-2">
             <button onClick={() => request("water", "Water")} className="btn-ghost !px-2 text-xs">💧 Water</button>
             <button onClick={() => request("cleaning", "Table cleaning")} className="btn-ghost !px-2 text-xs">🧽 Clean table</button>
             <button onClick={() => request("bill", "Bill")} className="btn-ghost !px-2 text-xs">🧾 Ask for bill</button>
-          </div>
-          {!b && <div className="card p-6 text-center text-sm text-stone-500">No orders yet. Add dishes from the menu to get started.</div>}
+          </div>}
+          {!lockedOut && !b && !bill?.orders.length && <div className="card p-6 text-center text-sm text-stone-500">No orders yet. Add dishes from the menu to get started.</div>}
           {bill?.orders.slice().reverse().map((o) => {
             const step = STATUS_STEPS.indexOf(o.status);
             return (
@@ -286,12 +350,14 @@ export default function GuestPage() {
                 </div>
               ) : (
                 <div className="mt-4 space-y-2">
+                  {activeOrders > 0 ? <p className="rounded-lg bg-amber-50 p-3 text-center text-sm text-amber-900">You can pay once all your items are served.</p> : <>
                   {payCfg?.razorpay && <button disabled={busy || due <= 0} onClick={payRazorpay} className="btn-primary w-full !py-3">Pay {inr0(due)} · UPI / Card / Netbanking</button>}
                   {!payCfg?.razorpay && menu.restaurant.demo_mode && (
                     <button disabled={busy || due <= 0} onClick={payDemo} className="btn-primary w-full !py-3">Pay {inr0(due)} with UPI (demo)</button>)}
                   {menu.restaurant.upi_vpa && (
                     <a className="btn-ghost w-full" href={`upi://pay?pa=${encodeURIComponent(menu.restaurant.upi_vpa)}&pn=${encodeURIComponent(menu.restaurant.upi_payee)}&am=${due.toFixed(2)}&cu=INR&tn=${encodeURIComponent("Table " + menu.table.label)}`}>
                       Pay with any UPI app (staff will confirm)</a>)}
+                  </>}
                   <button onClick={() => request("bill", "Bill")} className="btn-ghost w-full">Pay at counter / cash</button>
                 </div>
               )}
@@ -300,10 +366,16 @@ export default function GuestPage() {
         </div>
       )}
 
+      {tab === "orders" && denied.length > 0 && (
+        <div className="px-4 pt-4 text-xs text-stone-500">
+          {denied.map((p) => <p key={p.id}>You denied {p.name}. <button disabled={busy} onClick={() => answer(p, true)} className="font-semibold text-brand-700 underline">Allow them</button></p>)}
+        </div>
+      )}
+
       {menu.restaurant.accepting === false && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl bg-stone-900 p-4 text-center text-sm text-white">Online ordering is paused right now. Please order with the staff.</div>
       )}
-      {menu.restaurant.accepting !== false && tab === "menu" && cartCount > 0 && !cartOpen && (
+      {menu.restaurant.accepting !== false && tab === "menu" && cartCount > 0 && !cartOpen && !lockedOut && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl p-3">
           <button onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between rounded-xl bg-brand-600 px-4 py-3 text-white shadow-lg">
             <span className="text-sm font-semibold">{cartCount} item{cartCount > 1 ? "s" : ""} · {inr0(cartSub)}</span>
@@ -312,7 +384,7 @@ export default function GuestPage() {
         </div>
       )}
 
-      {cartOpen && (
+      {cartOpen && !lockedOut && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={() => setCartOpen(false)}>
           <div className="mx-auto max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between"><h2 className="text-lg font-bold">Your order · Table {menu.table.label}</h2>
@@ -340,7 +412,7 @@ export default function GuestPage() {
               <div className="flex justify-between border-t pt-2 text-base font-bold text-stone-900"><span>To pay (approx.)</span><span>{inr0(cartSub + sc + (gstOn ? cartTax + (sc * 5) / 100 : 0))}</span></div>
             </dl>
             <button disabled={busy} onClick={placeOrder} className="btn-primary mt-4 w-full !py-3 text-base">{busy ? "Placing order…" : "Place order"}</button>
-            <p className="mt-2 text-center text-[11px] text-stone-400">Your order goes straight to the kitchen. Pay at the end from “My orders & bill”.</p>
+            <p className="mt-2 text-center text-[11px] text-stone-400">Your order goes straight to the kitchen. The first order locks this table to your phone. Pay at the end from “My orders & bill”.</p>
           </div>
         </div>
       )}

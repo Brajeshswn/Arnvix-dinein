@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader, getPublicData } from "@/components/site";
 import { inr0 } from "@/lib/format";
+import { hasYearly, planAmount } from "@/lib/pricing";
+import { InstallApp } from "@/components/install-app";
 
 export const revalidate = 300;
 
@@ -25,8 +27,9 @@ export default async function Home() {
               <h1 className="text-4xl font-black leading-tight md:text-5xl">Scan. Order. Pay.<br /><span className="text-brand-500">Your restaurant runs itself.</span></h1>
               <p className="mt-4 max-w-lg text-lg text-stone-300">Restaurant management built for India: QR ordering, UPI payments, live kitchen display, GST billing, inventory and reports in one place.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/signup" className="btn-primary !px-6 !py-3 text-base">Start {co?.trial_days ?? 14}-day free trial</Link>
-                <Link href="/demo" className="btn-ghost !px-6 !py-3 text-base">▶ Try live demo, no sign-up</Link>
+                <a href="/signup" className="btn-primary !px-6 !py-3 text-base">Start {co?.trial_days ?? 14}-day free trial</a>
+                <a href="/demo" className="btn-ghost !px-6 !py-3 text-base">▶ Try live demo, no sign-up</a>
+                <InstallApp className="btn-ghost !border-white/30 !bg-white/10 !px-6 !py-3 text-base !text-white" />
               </div>
               <p className="mt-3 text-sm text-stone-400">No card needed · Set up in minutes · Works on any phone, tablet or PC</p>
             </div>
@@ -55,14 +58,20 @@ export default async function Home() {
       <section id="pricing" className="bg-white py-16">
         <div className="mx-auto max-w-6xl px-6">
           <h2 className="text-center text-3xl font-black">Simple pricing for every restaurant</h2>
-          <p className="mt-2 text-center text-stone-600">Start free for {co?.trial_days ?? 14} days. Pay monthly, or yearly and get 2 months free. Prices exclude 18% GST.</p>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <p className="mt-2 text-center text-stone-600">Start free for {co?.trial_days ?? 14} days. {plans.some(hasYearly) ? "Pay monthly or yearly." : "Then pay monthly for the tables you have."} Prices exclude 18% GST.</p>
+          <div className={`mt-10 grid gap-5 ${plans.length === 1 ? "mx-auto max-w-md" : "md:grid-cols-3"}`}>
             {plans.map((p) => (
               <div key={p.id} className={`card flex flex-col p-6 ${p.is_popular ? "ring-2 ring-brand-500" : ""}`}>
-                <div className="flex items-center justify-between"><h3 className="text-xl font-bold">{p.name}</h3>{p.is_popular && <span className="badge bg-brand-600 text-white">Most popular</span>}</div>
+                <div className="flex items-center justify-between"><h3 className="text-xl font-bold">{p.name}</h3>{p.is_popular && plans.length > 1 && <span className="badge bg-brand-600 text-white">Most popular</span>}</div>
                 <p className="text-sm text-stone-500">{p.tagline}</p>
-                <div className="mt-4 text-4xl font-black">{inr0(p.price_monthly)}<span className="text-base font-medium text-stone-500">/month</span></div>
-                <div className="text-xs text-stone-500">or {inr0(p.price_yearly)}/year</div>
+                <div className="mt-4 text-4xl font-black">{inr0(p.price_monthly)}<span className="text-base font-medium text-stone-500">{p.per_table ? "/table/month" : "/month"}</span></div>
+                {hasYearly(p) && <div className="text-xs text-stone-500">or {inr0(p.price_yearly)}{p.per_table ? "/table" : ""}/year</div>}
+                {p.per_table && <>
+                  <p className="mt-1 text-sm font-semibold text-stone-700">Minimum {p.min_tables} tables, so from {inr0(planAmount(p, "monthly", 0))}/month</p>
+                  <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+                    {[1, 2, 3].map((k) => k * (p.min_tables ?? 10)).map((n) => (
+                      <div key={n} className="rounded-lg bg-stone-100 p-2"><dt className="text-xs text-stone-500">{n} tables</dt><dd className="font-bold">{inr0(planAmount(p, "monthly", n))}</dd></div>))}
+                  </dl></>}
                 <ul className="mt-4 flex-1 space-y-2 text-sm">{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>
                 <Link href={`/signup?plan=${p.id}`} className={`${p.is_popular ? "btn-primary" : "btn-dark"} mt-6 w-full`}>Start free trial</Link>
               </div>))}

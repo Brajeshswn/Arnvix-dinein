@@ -22,7 +22,7 @@ const COL: { key: OrderStatus[]; title: string; tone: string }[] = [
 const REQ_LABEL: Record<string, string> = { waiter: "🙋 Calling waiter", water: "💧 Needs water", bill: "🧾 Wants the bill", cleaning: "🧽 Clean table" };
 
 export default function Kitchen() {
-  const { restaurant } = useStaff();
+  const { restaurant, isAdmin } = useStaff();
   const [orders, setOrders] = useState<KOrder[]>([]);
   const [tables, setTables] = useState<Record<string, DiningTable>>({});
   const [reqs, setReqs] = useState<ServiceRequest[]>([]);
@@ -67,7 +67,7 @@ export default function Kitchen() {
     if (error) { alert(`KOT #${o.kot_no}: ${errMsg(error)}`); load(); }
   }
   async function cancel(o: KOrder) {
-    if (!confirm(`Cancel KOT #${o.kot_no}? Stock will be restored and the bill updated.`)) return;
+    if (!confirm(`Cancel KOT #${o.kot_no}? ${o.status === "ready" ? "The food is already cooked, so stock will not be restored. The bill will be updated." : "Stock will be restored and the bill updated."}`)) return;
     move(o, "cancelled");
   }
   async function resolveReq(id: string) {
@@ -130,7 +130,7 @@ export default function Kitchen() {
                       <div className="flex gap-2 border-t border-stone-100 p-2">
                         {nx && <button onClick={() => move(o, nx.to)} className={`${nx.cls} flex-1 !py-1.5`}>{nx.label}</button>}
                         <a href={`/print/kot/${o.id}`} target="_blank" className="btn-ghost !px-3 !py-1.5" title="Print KOT">🖨️</a>
-                        {o.status !== "ready" && <button onClick={() => cancel(o)} className="btn-ghost !px-3 !py-1.5 text-red-600" title="Cancel">✕</button>}
+                        {(o.status !== "ready" || isAdmin) && <button onClick={() => cancel(o)} className="btn-ghost !px-3 !py-1.5 text-red-600" title="Cancel">✕</button>}
                       </div>
                     </div>
                   );

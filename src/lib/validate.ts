@@ -17,4 +17,3 @@ export function clientIp(headers: Headers): string {
   const ip = headers.get("x-real-ip")?.trim() || xff || "unknown";
   return ip.slice(0, 64);
 }
-

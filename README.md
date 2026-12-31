@@ -21,11 +21,15 @@ Stack: Next.js 16 (App Router) · Supabase (Postgres, Auth, Realtime, RLS) · Ra
 
 Demo logins (password `Demo@1234`): owner@ / kitchen@ / waiter@ / cashier@example.com
 
-## Repository status (17 Dec 2026)
+## Repository status (31 Dec 2026)
 
-This repository was created from the saved source archive plus the 12 Dec security changes.
-The live site (arnvix-dinein.vercel.app) has some newer files that are not in here yet:
-UPI QR on bills (`src/lib/upi.ts`), installable app (`manifest.ts`, `app-icon`, `sw.js`, `install-app.tsx`),
-`stale-guard.tsx`, photo uploads (`upload.ts`, `image-picker.tsx`), `/setup-admin`, migration 0005,
-and updated versions of the admin billing/floor/menu/settings/staff, login, signup, home, contact and print pages.
-They must be added before deploying from this repository, or those features will be lost.
+Matches the live site (production deployment of 31 Dec, with the table lock) file for file, except these 11 files,
+which are still older versions here (the newer copies could not be recovered from Vercel):
+
+- `src/app/admin/settings/page.tsx`, `src/app/admin/staff/page.tsx`, `src/app/signup/page.tsx`, `src/app/contact/page.tsx`
+- `src/app/print/bill/[id]/page.tsx`, `src/app/print/kot/[id]/page.tsx`, `src/lib/format.ts`
+- missing entirely: `src/app/setup-admin/page.tsx`, `src/components/image-picker.tsx`, `src/components/install-app.tsx`, `src/lib/upload.ts`
+
+Until those are restored, the repository will not build. Do not deploy from it; deploy from the live Vercel file list.
+Database: migrations 0001-0004, 0006, 0007 (table lock and bill rules) and 0008 (per-table pricing) are here and applied live.
+Migration 0005 (demo protection, photo uploads, setup-admin) was applied live but its SQL was not kept.

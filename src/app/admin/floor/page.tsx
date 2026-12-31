@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { playSound, SoundBanner, unlockAudio, useLive, useStaff, type SoundKind } from "@/components/staff";
 import { errMsg, inr, inr0, istTime, minutesSince } from "@/lib/format";
+import { QR } from "@/components/qr";
+import { billRef, billVpa, upiLink } from "@/lib/upi";
 import type { Bill, DiningTable, MenuItem, Order, ServiceRequest } from "@/lib/types";
 
 const TONE: Record<string, string> = {
@@ -15,24 +17,29 @@ const STATUS_BADGE: Record<string, string> = {
   ready: "bg-green-100 text-green-800", served: "bg-stone-100 text-stone-600", cancelled: "bg-red-100 text-red-700",
 };
 
+type TableGuest = { name: string | null; status: "allowed" | "pending" | "denied" };
+
 export default function Floor() {
   const { restaurant } = useStaff();
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [reqs, setReqs] = useState<ServiceRequest[]>([]);
   const [readyCount, setReadyCount] = useState<Record<string, number>>({});
+  const [guests, setGuests] = useState<Record<string, TableGuest[]>>({});
   const [sel, setSel] = useState<string | null>(null);
   const [sound, setSound] = useState(() => typeof window === "undefined" || localStorage.getItem("floor:sound") !== "off");
   const seenReq = useRef<Set<string> | null>(null);
   const seenReady = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
-    const [t, b, r, o] = await Promise.all([
+    const [t, b, r, o, g] = await Promise.all([
       sb().from("dining_tables").select("*").eq("is_active", true).order("sort"),
       sb().from("bills").select("*").eq("status", "open"),
       sb().from("service_requests").select("*").eq("status", "open"),
       sb().from("orders").select("id, table_id").eq("status", "ready"),
+      sb().rpc("staff_table_guests"),
     ]);
+    setGuests((g.data as Record<string, TableGuest[]>) ?? {});
     setTables(t.data ?? []); setBills(b.data ?? []); setReqs(r.data ?? []);
     // bell for new waiter calls / bill requests, and for food that just became ready
     const rl = (r.data ?? []) as ServiceRequest[];
@@ -80,6 +87,7 @@ export default function Floor() {
                       : <div className="mt-1 text-sm text-stone-400">Available</div>}
                     <div className="mt-1 flex flex-wrap gap-1">
                       {readyCount[t.id] ? <span className="badge bg-green-600 text-white">{readyCount[t.id]} ready</span> : null}
+                      {guests[t.id]?.some((g) => g.status === "allowed") && <span className="badge bg-stone-200 text-stone-700" title="Locked to a guest's phone">🔒</span>}
                       {tr.map((r) => <span key={r.id} className="badge bg-red-600 text-white">{r.kind}</span>)}
                     </div>
                   </button>
@@ -89,7 +97,7 @@ export default function Floor() {
           </section>
         ))}
       </div>
-      {sel && <TablePanel key={sel} table={tables.find((t) => t.id === sel)!} reqs={reqs.filter((r) => r.table_id === sel)} onClose={() => setSel(null)} onChange={load} />}
+      {sel && <TablePanel key={sel} guests={guests[sel] ?? []} table={tables.find((t) => t.id === sel)!} reqs={reqs.filter((r) => r.table_id === sel)} onClose={() => setSel(null)} onChange={load} />}
     </div>
   );
 }
@@ -97,7 +105,7 @@ export default function Floor() {
 function Stat({ k, v }: { k: string; v: string }) { return <div><div className="text-xs text-stone-500">{k}</div><div className="text-lg font-bold">{v}</div></div>; }
 function Legend({ c, l }: { c: string; l: string }) { return <span className="flex items-center gap-1"><span className={`h-3 w-3 rounded ${c}`} />{l}</span>; }
 
-function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; reqs: ServiceRequest[]; onClose: () => void; onChange: () => void }) {
+function TablePanel({ table, guests, reqs, onClose, onChange }: { table: DiningTable; guests: TableGuest[]; reqs: ServiceRequest[]; onClose: () => void; onChange: () => void }) {
   const { restaurant, isAdmin, staff } = useStaff();
   const [bill, setBill] = useState<Bill | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -109,6 +117,7 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
   const [cust, setCust] = useState({ name: "", phone: "", gstin: "" });
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showUpi, setShowUpi] = useState(false);
 
   const load = useCallback(async () => {
     const { data: b } = await sb().from("bills").select("*").eq("table_id", table.id).eq("status", "open").maybeSingle();
@@ -122,6 +131,9 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
   useEffect(() => { load(); sb().from("menu_items").select("*").order("sort").then(({ data }) => setMenu(data ?? [])); }, [load]);
   useLive(["orders", "bills"], restaurant.id, load);
 
+  const phones = guests.filter((g) => g.status === "allowed");
+  // No bill until every order is served or cancelled (the database enforces this too)
+  const unserved = orders.filter((o) => !["served", "cancelled"].includes(o.status)).length;
   const filtered = useMemo(() => menu.filter((m) => m.name.toLowerCase().includes(q.toLowerCase())), [menu, q]);
   const cartItems = Object.entries(cart).filter(([, n]) => n > 0);
 
@@ -138,8 +150,7 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
     setMsg(error ? errMsg(error) : "Bill updated"); load(); onChange();
   }
   async function settle(method: string) {
-    if (!bill) return;
-    if (orders.some((o) => ["placed", "accepted", "preparing"].includes(o.status)) && !confirm("Some items are still being prepared. Settle anyway?")) return;
+    if (!bill || unserved) return;
     setBusy(true);
     const ref = method === "UPI" || method === "Card" ? prompt(`${method} reference / last 4 digits (optional)`) ?? undefined : undefined;
     const { data, error } = await sb().rpc("staff_settle_bill", { p_bill: bill.id, p_method: method, p_ref: ref || null });
@@ -152,6 +163,18 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
     const { error } = await sb().from("service_requests").update({ status: "done", resolved_at: new Date().toISOString() }).eq("id", id); if (error) setMsg(errMsg(error)); onChange();
   }
   async function serve(o: Order) { const { error } = await sb().from("orders").update({ status: "served" }).eq("id", o.id); if (error) setMsg(errMsg(error)); load(); onChange(); }
+  async function cancelOrder(o: Order) {
+    const cooked = o.status === "ready" || o.status === "served";
+    if (!confirm(`Cancel KOT #${o.kot_no}? It will be taken off the bill. ${cooked ? "The food is already cooked, so stock will not be restored." : "Stock will be restored."}`)) return;
+    const { error } = await sb().from("orders").update({ status: "cancelled" }).eq("id", o.id);
+    setMsg(error ? errMsg(error) : `KOT #${o.kot_no} cancelled`); load(); onChange();
+  }
+  const canCancel = (o: Order) => ["placed", "accepted", "preparing"].includes(o.status) || (isAdmin && ["ready", "served"].includes(o.status));
+  async function releaseTable() {
+    if (!confirm(`Release Table ${table.label} from the guest's phone? The orders and the bill stay. The next phone to order takes the table. If the orders are fake, cancel them too.`)) return;
+    const { error } = await sb().rpc("staff_release_table", { p_table: table.id });
+    setMsg(error ? errMsg(error) : "Table released"); onChange();
+  }
   async function freeTable() { const { error } = await sb().from("dining_tables").update({ status: "free" }).eq("id", table.id); if (error) setMsg(errMsg(error)); onChange(); }
 
   return (
@@ -165,6 +188,12 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
         {msg && <div className="mt-3 rounded-lg bg-stone-900 px-3 py-2 text-sm text-white" onClick={() => setMsg(null)}>{msg}</div>}
         {reqs.map((r) => <div key={r.id} className="mt-2 flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-sm"><span>Guest request: <b>{r.kind}</b> · {minutesSince(r.created_at)}m ago</span><button onClick={() => doneReq(r.id)} className="text-xs font-semibold text-red-700">Done</button></div>)}
 
+        {phones.length > 0 && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-sm">
+            <span className="flex-1">🔒 Locked to {phones.length === 1 ? "1 phone" : `${phones.length} phones`}{phones.some((g) => g.name) && <span className="text-stone-500"> ({phones.map((g) => g.name).filter(Boolean).join(", ")})</span>}</span>
+            <button onClick={releaseTable} className="text-xs font-semibold text-red-700">Release table</button>
+          </div>
+        )}
         <div className="mt-4 flex gap-2">
           <button onClick={() => setAdding(!adding)} className="btn-primary flex-1">{adding ? "Close menu" : "+ Add items"}</button>
           {!bill && table.status !== "free" && <button onClick={freeTable} className="btn-ghost">Mark free</button>}
@@ -196,7 +225,8 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
                 <b>KOT #{o.kot_no}</b><span className={`badge ${STATUS_BADGE[o.status]}`}>{o.status}</span>
                 <span className="text-xs text-stone-500">{o.source === "qr" ? "📱 QR" : "👤 Staff"} · {istTime(o.created_at)}</span>
                 <span className="ml-auto flex gap-2">
-                  {o.status === "ready" && <button onClick={() => serve(o)} className="text-xs font-semibold text-green-700">Served</button>}
+                  {!["served", "cancelled"].includes(o.status) && <button onClick={() => serve(o)} className="text-xs font-semibold text-green-700">Served</button>}
+                  {canCancel(o) && <button onClick={() => cancelOrder(o)} className="text-xs font-semibold text-red-600">Cancel</button>}
                   <a href={`/print/kot/${o.id}`} target="_blank" className="text-xs">🖨️</a>
                 </span>
               </div>
@@ -225,11 +255,31 @@ function TablePanel({ table, reqs, onClose, onChange }: { table: DiningTable; re
                 <div className="flex justify-between text-lg font-black text-green-700"><span>Collect now</span><span>{inr(Math.max(Number(bill.total) - Number(bill.paid_amount), 0))}</span></div>
               </>}
             </dl>
-            <a href={`/print/bill/${bill.id}`} target="_blank" className="btn-ghost mt-3 w-full">🖨️ Print pre-bill</a>
+            {unserved > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
+              {unserved === 1 ? "1 order is" : `${unserved} orders are`} not served yet. Mark every order Served, or cancel it, to print or settle the bill.</p>}
+            {!unserved && <><div className="mt-3 grid grid-cols-2 gap-2">
+              <a href={`/print/bill/${bill.id}`} target="_blank" className="btn-ghost w-full">🖨️ Print pre-bill</a>
+              <button type="button" onClick={() => setShowUpi((v) => !v)} className="btn-ghost w-full">{showUpi ? "Hide UPI QR" : "📲 Show UPI QR"}</button>
+            </div>
+            {showUpi && (() => {
+              const due = Math.max(Number(bill.total) - Number(bill.paid_amount ?? 0), 0);
+              const vpa = billVpa(restaurant);
+              if (!vpa) return <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Add your UPI ID in Settings → Payments to show a pay QR here and on printed bills.</p>;
+              return (
+                <div className="mt-2 flex flex-col items-center rounded-xl border-2 border-brand-500 p-3 text-center">
+                  <div className="text-lg font-black">Scan & pay {inr(due)}</div>
+                  <QR value={upiLink({ vpa: vpa.vpa, payee: restaurant.upi_payee || restaurant.name, amount: due, note: `Table ${table.label} Bill ${billRef(bill.id)}` })} size={200} />
+                  <div className="text-sm">{vpa.vpa}</div>
+                  {vpa.sample && <div className="mt-1 text-xs text-amber-700">Sample QR on the demo. Your restaurant uses its own UPI ID.</div>}
+                  <div className="mt-1 text-xs text-stone-500">After the guest pays, check your UPI app and tap UPI below.</div>
+                </div>
+              );
+            })()}
             <div className="mt-2 grid grid-cols-3 gap-2">
               {["Cash", "UPI", "Card"].map((m) => <button key={m} disabled={busy} onClick={() => settle(m)} className="btn-green !px-2">{m}</button>)}
             </div>
             {isAdmin && <button disabled={busy} onClick={() => settle("Complimentary")} className="btn-ghost mt-2 w-full !py-1.5 text-xs">Settle as complimentary</button>}
+            </>}
           </div>
         )}
       </div>

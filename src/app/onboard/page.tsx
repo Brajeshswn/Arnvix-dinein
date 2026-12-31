@@ -19,7 +19,7 @@ export default function Onboard() {
     (async () => {
       const { data: { session } } = await sb().auth.getSession();
       if (!session) { location.href = "/login"; return; }
-      const { data: staff } = await sb().from("staff").select("role").maybeSingle();
+      const { data: staff } = await sb().from("staff").select("role").eq("user_id", session.user.id).maybeSingle();
       if (staff) { location.href = "/admin"; return; }
       const { data: isPlatform } = await sb().rpc("am_platform_admin");
       if (isPlatform) { location.href = "/platform"; return; }

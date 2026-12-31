@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/supabase";
+import { InstallApp } from "@/components/install-app";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -12,11 +13,11 @@ export default function Login() {
   async function signIn(e?: React.FormEvent, em = email, pw = password) {
     e?.preventDefault();
     setBusy(true); setErr(null);
-    const { error } = await sb().auth.signInWithPassword({ email: em, password: pw });
+    const { data: auth, error } = await sb().auth.signInWithPassword({ email: em, password: pw });
     setBusy(false);
     if (error) { setErr(error.message); return; }
     const next = new URLSearchParams(location.search).get("next");
-    const { data } = await sb().from("staff").select("role").maybeSingle();
+    const { data } = await sb().from("staff").select("role").eq("user_id", auth.user.id).maybeSingle();
     if (!data) {
       const { data: isPlatform } = await sb().rpc("am_platform_admin");
       location.href = isPlatform ? "/platform" : "/onboard";
@@ -36,6 +37,7 @@ export default function Login() {
           {err && <p className="text-sm text-red-600">{err}</p>}
           <button disabled={busy} className="btn-primary w-full">{busy ? "Signing in…" : "Sign in"}</button>
         </form>
+        <div className="mt-3 text-center"><InstallApp className="btn-ghost w-full" label="⬇ Install Arnvix Dinein app on this device" /></div>
         <p className="mt-3 text-center text-sm text-stone-600">New restaurant? <Link href="/signup" className="font-semibold text-brand-700 underline">Start a free trial</Link></p>
         <Link href="/demo" className="card mt-4 block p-4 text-center hover:ring-2 hover:ring-brand-500">
           <div className="text-sm font-bold">▶ Try the live demo</div>

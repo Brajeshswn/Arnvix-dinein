@@ -9,11 +9,12 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   const token = body?.token;
   if (!isQrToken(token)) return bad("Invalid table");
+  const device = typeof body?.device === "string" && /^[0-9a-f]{32}$/.test(body.device) ? body.device : null;
   if (!(await allow(`paycreate:t:${token}`, 10, 600))) return tooMany();
   const db = serverSb();
   const secret = process.env.GATEWAY_SECRET!;
-  const { data: bill, error } = await db.rpc("gateway_bill_for_payment", { p_secret: secret, p_token: token });
-  if (error) return bad(error.message.includes("NO_OPEN_BILL") ? "No open bill for this table" : "Could not load bill");
+  const { data: bill, error } = await db.rpc("gateway_bill_for_payment", { p_secret: secret, p_token: token, p_device: device });
+  if (error) return bad(error.message.includes("NO_OPEN_BILL") ? "No open bill for this table" : error.code === "TC002" ? "You can pay once all your items are served." : error.code === "TC003" ? "This table is in use by another guest." : "Could not load bill");
   const amount = Math.round(Number(bill.total) * 100);
   if (!Number.isFinite(amount) || amount < 100) return bad("Bill amount too small");
   if (amount > 10_00_000_00) return bad("Bill amount too large for online payment");

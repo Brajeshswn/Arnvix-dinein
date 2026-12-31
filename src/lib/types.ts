@@ -9,11 +9,12 @@ export type Restaurant = {
   signup_source: string; created_at: string;
 };
 export type Plan = { id: string; name: string; tagline: string | null; price_monthly: number; price_yearly: number;
-  max_tables: number | null; max_staff: number | null; features: string[]; is_active: boolean; is_popular: boolean; sort: number };
+  max_tables: number | null; max_staff: number | null; features: string[]; is_active: boolean; is_popular: boolean; sort: number;
+  per_table?: boolean; min_tables?: number };
 export type Access = { access: "ok" | "trial_expired" | "expired" | "suspended" | "cancelled"; status: Restaurant["status"]; plan: Plan;
   billing_cycle: "monthly" | "yearly"; trial_ends_at: string | null; paid_until: string | null; suspended_reason: string | null;
   tables: number; staff: number };
-export type SubInvoice = { id: string; restaurant_id: string; invoice_no: string | null; plan_id: string; cycle: string; months: number;
+export type SubInvoice = { id: string; restaurant_id: string; invoice_no: string | null; plan_id: string; cycle: string; months: number; tables?: number | null;
   period_start: string | null; period_end: string | null; taxable: number; cgst: number; sgst: number; igst: number; total: number;
   status: "pending" | "paid" | "failed" | "void"; provider: string; provider_order_id: string | null; provider_payment_id: string | null;
   note: string | null; bill_to: Record<string, string | null> | null; paid_at: string | null; created_at: string };

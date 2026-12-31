@@ -40,7 +40,7 @@ export default function SubscriptionInvoice() {
         </div>
         <table className="mt-6 w-full border-collapse">
           <thead><tr className="border-y border-black text-left"><th className="py-2">Description</th><th>SAC</th><th>Period</th><th className="text-right">Amount</th></tr></thead>
-          <tbody><tr className="border-b border-stone-300"><td className="py-3">Arnvix Dinein restaurant software subscription, <span className="capitalize">{inv.plan_id}</span> plan ({inv.months} month{inv.months > 1 ? "s" : ""}){inv.note ? ` · ${inv.note}` : ""}</td>
+          <tbody><tr className="border-b border-stone-300"><td className="py-3">Arnvix Dinein restaurant software subscription, <span className="capitalize">{inv.plan_id}</span> plan ({inv.months} month{inv.months > 1 ? "s" : ""}{inv.tables ? `, ${inv.tables} tables` : ""}){inv.note ? ` · ${inv.note}` : ""}</td>
             <td>{co.sac}</td><td>{d(inv.period_start)} to {d(inv.period_end)}</td><td className="text-right">{inr(inv.taxable)}</td></tr></tbody>
         </table>
         <div className="ml-auto mt-4 w-72 space-y-1">

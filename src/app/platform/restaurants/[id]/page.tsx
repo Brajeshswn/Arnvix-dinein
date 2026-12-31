@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase";
 import { errMsg, inr, inr0, istDateTime } from "@/lib/format";
+import { planAmount } from "@/lib/pricing";
 import { StatusBadge } from "@/components/status-badge";
 import type { Plan, Restaurant, SubInvoice } from "@/lib/types";
 
@@ -24,7 +25,7 @@ export default function RestaurantDetail() {
   const [data, setData] = useState<Detail | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
-  const [pay, setPay] = useState({ plan: "growth", months: 1, amount: 0, ref: "", note: "" });
+  const [pay, setPay] = useState({ plan: "per-table", months: 1, amount: 0, ref: "", note: "" });
 
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc("platform_restaurant", { p_id: id });
@@ -35,9 +36,14 @@ export default function RestaurantDetail() {
   useEffect(() => {
     if (!data) return;
     const p = plans.find((x) => x.id === data.restaurant.plan_id);
-    if (p) setPay((s) => ({ ...s, plan: p.id, amount: p.price_monthly }));
+    if (p) setPay((s) => ({ ...s, plan: p.id, amount: planAmount(p, "monthly", data.stats.tables) }));
   }, [data?.restaurant.plan_id, plans]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 12 months uses the yearly price when the plan has one.
+  const priceFor = (p: Plan, months: number) => {
+    const tables = data?.stats.tables ?? 0;
+    return months === 12 && Number(p.price_yearly) > 0 ? planAmount(p, "yearly", tables) : planAmount(p, "monthly", tables) * months;
+  };
   async function update(patch: Record<string, unknown>, ok: string) {
     const { error } = await sb().rpc("platform_update_restaurant", { p_id: id, p: patch });
     setMsg(error ? errMsg(error) : ok); load();
@@ -141,9 +147,9 @@ export default function RestaurantDetail() {
 
       <form onSubmit={recordPayment} className="card grid gap-3 p-5 sm:grid-cols-5">
         <h2 className="font-bold sm:col-span-5">Record an offline payment (bank transfer, UPI, cash, cheque)</h2>
-        <div><label className="label">Plan</label><select className="input" value={pay.plan} onChange={(e) => { const p = plans.find((x) => x.id === e.target.value); setPay({ ...pay, plan: e.target.value, amount: p ? (pay.months === 12 ? p.price_yearly : p.price_monthly * pay.months) : pay.amount }); }}>
+        <div><label className="label">Plan</label><select className="input" value={pay.plan} onChange={(e) => { const p = plans.find((x) => x.id === e.target.value); setPay({ ...pay, plan: e.target.value, amount: p ? priceFor(p, pay.months) : pay.amount }); }}>
           {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-        <div><label className="label">Months</label><input type="number" min={1} max={36} className="input" value={pay.months} onChange={(e) => { const m = Number(e.target.value); const p = plans.find((x) => x.id === pay.plan); setPay({ ...pay, months: m, amount: p ? (m === 12 ? p.price_yearly : p.price_monthly * m) : pay.amount }); }} /></div>
+        <div><label className="label">Months</label><input type="number" min={1} max={36} className="input" value={pay.months} onChange={(e) => { const m = Number(e.target.value); const p = plans.find((x) => x.id === pay.plan); setPay({ ...pay, months: m, amount: p ? priceFor(p, m) : pay.amount }); }} /></div>
         <div><label className="label">Amount before GST</label><input type="number" min={0} step="0.01" className="input" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: Number(e.target.value) })} /></div>
         <div><label className="label">Payment ref / UTR</label><input className="input" value={pay.ref} onChange={(e) => setPay({ ...pay, ref: e.target.value })} /></div>
         <div className="flex items-end"><button className="btn-primary w-full">Record & invoice</button></div>
